@@ -128,10 +128,13 @@ test_that("memory does not grow with the number of cells (#69)", {
   skip_on_cran()
   withr::local_seed(44)
   x <- random_matrix(200, 100) # 5,050 cells on the large accumulator
-  gc(reset = TRUE)
+  bytes <- c(56, 8) # per cons cell and per vector cell (64-bit)
+  before <- sum(gc(reset = TRUE)[, "used"] * bytes)
   s <- xsum_crossprod(x)
-  used <- sum(gc()[, "max used"] * c(56, 8)) / 2^20
-  # One large accumulator per cell retained would be about 200 MB.
-  expect_lt(used, 120)
+  grew <- (sum(gc()[, "max used"] * bytes) - before) / 2^20
+  # One large accumulator per cell retained would be about 200 MB; the
+  # session's own baseline differs between builds (rcnst), so measure the
+  # growth. Measured 2026-12-07: 56 MB fixed, 203 MB before #69.
+  expect_lt(grew, 120)
   expect_identical(s[3, 7], xsum_dot(x[, 3], x[, 7]))
 })

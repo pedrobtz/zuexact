@@ -6,7 +6,9 @@
 # * https://r-pkgs.org/testing-design.html#sec-tests-files-overview
 # * https://testthat.r-lib.org/articles/special-files.html
 
-library(testthat)
-library(zuexact)
-
-test_check("zuexact")
+# testthat is a Suggests: CRAN's NOSUGGESTS flavour runs without it.
+if (requireNamespace("testthat", quietly = TRUE)) {
+  library(testthat)
+  library(zuexact)
+  test_check("zuexact")
+}
