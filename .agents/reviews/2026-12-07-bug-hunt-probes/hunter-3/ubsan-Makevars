@@ -1,0 +1,2 @@
+CFLAGS = -g -O1 -fsanitize=undefined,address -fno-omit-frame-pointer
+LDFLAGS += -fsanitize=undefined,address
