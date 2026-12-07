@@ -1,0 +1,20 @@
+# Fails each allocation in turn while tools/alloc-exercise.R calls every
+# entry point (#39). The sweep restarts R once per allocation, so it runs on
+# a schedule, never on pull requests.
+on:
+  schedule:
+    - cron: "41 23 * * 6"
+  workflow_dispatch:
+
+name: alloc-failure
+
+permissions:
+  contents: read
+
+jobs:
+  alloc-failure:
+    uses: pedrobtz/r-actions/.github/workflows/alloc-failure.yml@v1
+    with:
+      run: Rscript tools/alloc-exercise.R
+      expect-pattern: "cannot allocate|memory exhausted"
+      max-allocations: 300
