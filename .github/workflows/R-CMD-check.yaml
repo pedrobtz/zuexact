@@ -31,3 +31,10 @@ jobs:
       # Only hard dependencies installed (CRAN's NOSUGGESTS flavour): every
       # test that uses gmp or PreciseSums must skip without them.
       nosuggests: true
+      # The default legs plus CRAN's Windows R-devel flavour (full profile).
+      runners: >-
+        [{"os": "macos-latest", "r": "release"},
+         {"os": "windows-latest", "r": "release"},
+         {"os": "windows-latest", "r": "devel"},
+         {"os": "ubuntu-latest", "r": "release"},
+         {"os": "ubuntu-latest", "r": "oldrel-1"}]
