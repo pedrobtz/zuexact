@@ -27,10 +27,10 @@ call to r-actions.
 | rchk          | done     | native-checks.yaml |
 | gctorture     | done     | native-checks.yaml |
 | analyzers     | done     | native-checks.yaml |
-| alloc-failure | gap #39  |                    |
+| alloc-failure | done     | alloc-failure.yaml |
 | mutation      | gap #40  |                    |
 | fuzz          | done     | fuzz.yaml          |
-| fuzz-reach    | gap #41  | fuzz.yaml          |
+| fuzz-reach    | done     | fuzz.yaml          |
 
 ## Boundaries
 
@@ -53,6 +53,7 @@ One row per boundary the package crosses. An oracle knows the answer:
 | Vendored xsum | upstream's own checker and fuzzer against the vendored copy | xsum-check.yaml (own) |
 | Dot products, squared norms (TwoProduct) | exact rationals (`exact_dot()`); ill-conditioned dot products | tests/testthat/test-dot.R, tests/testthat/test-oracle.R |
 | Exact means, accumulator differences | exact rationals | tests/testthat/test-oracle.R, tests/testthat/test-mean.R |
+| Cross products (`xsum_crossprod()`) | exact rationals per cell; equivalent inputs: `xsum_dot()` of each pair of columns, symmetry bit for bit | tests/testthat/test-crossprod.R |
 | Cumulative sums | equivalent inputs: `xsum()` of every prefix | tests/testthat/test-dot.R |
 | Row, column and grouped sums | equivalent inputs: `xsum()` of each slice and of `split()`; both grouped-sum paths compared | tests/testthat/test-matrix.R |
 | Complex input | equivalent inputs: two exact sums of `Re()` and `Im()` | tests/testthat/test-xsum.R, tests/testthat/test-mean.R |
@@ -74,9 +75,9 @@ One row per limit the package enforces. "Straddled by" is the test of
 | --- | --- | --- |
 | `ZXE_LARGE_MIN`, small vs large accumulator (`large_threshold`) | items | tests/testthat/test-xsum.R, tests/testthat/test-acc.R |
 | `ZXE_ROW_BLOCK` (1,024 rows per block) | rows | tests/testthat/test-matrix.R |
-| `ZXE_BLOCK` (4,096 elements per block: ALTREP regions, `na.rm` compaction, complex) | items | gap #43 |
-| `ZXE_DIRECT_CELLS` (16,384 cells, grouped-sum path switch) | group × column cells | gap #44 |
-| Mean count, 2^32 − 1 (`zuexact_count_error`) | items | gap #45 |
-| Accumulator length, 568 bytes | bytes | gap #46 |
-| `XSUM_SMALL_CARRY_TERMS`, adds before carry propagation (vendored) | items | gap #47 |
+| `ZXE_BLOCK` (4,096 elements per block: ALTREP regions, `na.rm` compaction, complex) | items | tests/testthat/test-limits.R |
+| `ZXE_DIRECT_CELLS` (16,384 cells, grouped-sum path switch) | group × column cells | tests/testthat/test-limits.R |
+| Mean count, 2^32 − 1 (`zuexact_count_error`) | items | tests/testthat/test-limits.R (`xsum_mean()` at 2^32 − 1 under `ZUEXACT_SLOW_TESTS`) |
+| Accumulator length, 568 bytes | bytes | tests/testthat/test-limits.R |
+| `XSUM_SMALL_CARRY_TERMS`, adds before carry propagation (vendored) | items | tests/testthat/test-limits.R |
 <!-- markdownlint-enable MD013 -->
