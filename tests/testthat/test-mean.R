@@ -68,3 +68,32 @@ test_that("the weighted mean divides two exact sums", {
   expect_error(xsum_weighted_mean(1:2, 1), class = "zuexact_invalid_argument")
   expect_error(xsum_weighted_mean("a", 1), class = "zuexact_invalid_argument")
 })
+
+test_that("a mean of zeros is +0 and a tiny negative mean is -0 (#65)", {
+  expect_identical(1 / xsum_mean(c(-0, -0)), Inf)
+  expect_identical(1 / xsum_mean(c(0, -0)), Inf)
+  r <- xsum_mean(c(-2^-1074, 0, 0)) # -2^-1074 / 3 rounds to -0
+  expect_identical(r, 0)
+  expect_identical(1 / r, -Inf)
+  expect_identical(1 / xsum_mean(c(2^-1074, 0, 0)), Inf)
+})
+
+test_that("the weighted mean is three roundings of exact values (gmp oracle)", {
+  skip_if_not_installed("gmp")
+  withr::local_seed(62)
+  for (i in seq_len(sweep_reps(40, 400))) {
+    n <- sample(2:200, 1)
+    x <- stats::rnorm(n) * 2^sample(-60:60, n, TRUE)
+    w <- abs(stats::rnorm(n)) * 2^sample(-30:30, n, TRUE)
+    num <- exact_dot(x, w)
+    den <- exact_sum(w)
+    expected <- round_bigq(gmp::as.bigq(num) / gmp::as.bigq(den))
+    expect_identical(xsum_weighted_mean(x, w), expected, info = i)
+  }
+})
+
+test_that("weights whose sum overflows give NaN, as documented (#65)", {
+  big <- .Machine$double.xmax
+  expect_identical(xsum_weighted_mean(c(1, 1), c(big, big)), NaN)
+  expect_identical(xsum_weighted_mean(c(1, 2), c(big, 0)), 1)
+})

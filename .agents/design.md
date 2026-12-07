@@ -135,7 +135,6 @@ The one-line statement that governs every decision below:
   carried by TwoSum).
 - Correctly rounded `exp`, `log`, `pow` from CORE-MATH, the other half of
   "bitwise reproducible numerics".
-- Exact `crossprod()` for small matrices.
 - `float32` input (Xsum.jl and the Rust crate both decline it today;
   R has no native single-precision vector).
 
@@ -236,7 +235,19 @@ rescan for R's special values (§6): NA vs NaN vs Inf; decide the result
   pointers.
 - **The R accumulator is a value.** `xsum_acc` objects are classed raw
   vectors holding one small accumulator behind an 8-byte header (magic,
-  layout version, endianness). `xsum_add(acc, x)` copies 560 bytes and
+  layout version, endianness, R's special-value flags, a reserved zero).
+  The bytes are untrusted input (they may come from `readRDS()`, a worker
+  or a hand edit), so every read checks the payload as well as the header
+  and accepts only what xsum itself produces (0.2.0, #42): flag bits 0 to
+  3 only, the reserved byte and the struct padding zero, every chunk
+  within the bound xsum's own adds can reach before the next carry
+  propagation (2^33 plus, for each add since the last one, 2^52 + 2^32;
+  beyond about 2^62 its propagation overflows `int64`, which is undefined
+  behaviour), the `Inf` and `NaN` fields 0 or an infinity or NaN, an
+  infinity flag only with one of them set, and the carry counter in
+  `[0, XSUM_SMALL_CARRY_TERMS]`. A first bound of ±2^50 refused
+  accumulators the C table had built legitimately (#68). Anything else is a
+  `zuexact_accumulator_error`. `xsum_add(acc, x)` copies 560 bytes and
   returns the new value; a long `x` is summed into a stack-allocated large
   accumulator, converted with `xsum_large_to_small_accumulator()` and
   merged (Xsum.jl's pattern). Values serialise, so an accumulator built
@@ -276,6 +287,7 @@ xsum_dot(x, y)
 xsum_sqnorm(x); xsum_norm(x)              # norm: two roundings, documented
 xsum_rowsums(x, na.rm = FALSE); xsum_colsums(x, na.rm = FALSE)
 xsum_by(x, group, na.rm = FALSE)          # like rowsum(), exact
+xsum_crossprod(x, y = NULL)               # like crossprod(), exact (0.2.0, D13)
 
 acc <- xsum_acc(x = NULL)                 # a value; optional initial data
 acc <- xsum_add(acc, x)                   # returns the new accumulator
@@ -329,6 +341,19 @@ accumulator fed 2^45 ≈ 3.5 × 10^13 terms could. `xsum_value()` recognises
 the all-ones payload and signals `zuexact_internal_error` rather than
 returning a NaN that looks like data.
 
+Merging an accumulator with itself doubles it, so 46 merges reach the same
+place with no long stream (bug hunt 2026-12-07). xsum's rounding tests its
+NaN field *before* it propagates carries, and propagation is where it
+detects the overflow, so `xsum_small_round()` then rounded the truncated
+chunks to 0 or a finite value of the wrong sign. Every zuexact read goes
+through `zxe_small_round()`/`zxe_large_round()` (`src/zxe.h`), which read
+the NaN field again after rounding. A NaN that no R flag explains and that
+is not the all-ones payload (one a C-table consumer added) reads as `NaN`.
+xsum's range is two's complement, [-2^1069, 2^1069), so the negation of an
+overflowed accumulator may still be representable: 2^1069 is an internal
+error and -2^1069 reads as `-Inf`, as §6 says for any out-of-range sum.
+`test-acc.R` pins each outcome at 2^1068, 2^1069 and 2^1070.
+
 ## 7. The C table
 
 ```c
@@ -374,7 +399,13 @@ static inline const zuexact_api *zuexact_api_get(void);  /* in the header */
   `NA` from other NaNs and has no `na.rm`. The R functions apply R's rules
   on top; a consumer that needs them tracks `NA` itself.
 - The bytes after an `xsum_acc` header are exactly the memory this table
-  operates on, so a consumer can hand an accumulator to R and back.
+  operates on, so a consumer can hand an accumulator to R and back. To
+  hand one to R, prefix the header of §4 with flags 0 (or the R flags it
+  tracked); R then validates the payload. The table itself does not
+  validate memory it is given, but `add1` and `addv` reset a carry counter
+  outside xsum's range before adding, since a negative one made
+  `xsum_small_addv()` read before the caller's vector (bug hunt
+  2026-12-07).
 - `tools/zuexacttest` is a consumer package; the `consumer.yaml` workflow
   installs zuexact and it on Linux, macOS and Windows, R CMD checks it and
   runs its tests.
@@ -460,7 +491,13 @@ documented conditions:
   for binary64); below that the low bits of the error fall off the bottom
   of the double range. Products of ordinary data never go there; the
   documentation states the limit, and the rational oracle (§11) checks it
-  with inputs that cross it.
+  with inputs that cross it. The limit is on any product, not only on dot
+  products made of tiny products alone: a product too small for the
+  accumulator (below 2^-1074, or an error term that underflows) is lost,
+  and when it is what breaks a rounding tie of the others, a normal-range
+  result can be one ulp off (bug hunt 2026-12-07: `x = c(-0x1.8f796644p-386,
+  0x1.54a0b84p-184)`, `y = c(0x1.8b0a736p-829, -0x1.18644f2p-621)`). The
+  accumulator cannot hold such a value, so this stays a documented limit.
 - **No product overflows.** A single `x·y` beyond `DBL_MAX` is `±Inf` and
   the result is `±Inf` (or `NaN`, per §6) even if the exact dot product is
   finite. Rescaling is out of scope; documented.
@@ -484,12 +521,20 @@ Every condition inherits `zuexact_error`:
 
 - `zuexact_invalid_argument`: non-numeric input, mismatched lengths in
   `xsum_dot()` and `xsum_weighted_mean()`, a group of the wrong length,
-  a non-matrix to `xsum_rowsums()`.
+  a non-matrix to `xsum_rowsums()`. "Numeric" is one rule on every entry
+  point, vectors, matrices and data-frame columns alike (`is_number()`,
+  0.2.0): double, integer or logical (and complex where accepted), either
+  unclassed or with no class but `AsIs`, `difftime` (a number of units) and
+  `table` (counts). Any other class (factor, `Date`, `integer64`) may hold
+  bits that are not its value and is refused; the bug hunt of 2026-12-07
+  found `I(integer64)` and factor matrices summed as their bits. `ts`,
+  `mts`, `matrix` and `array` classes are numbers too (#71).
 - `zuexact_count_error`: a mean over more than 2^32 − 1 elements, which
   xsum's division does not cover (§16).
 - `zuexact_accumulator_error`: an `xsum_acc` whose header does not match
-  this build's layout version or endianness, for example one serialised
-  on a big-endian machine.
+  this build's layout version or endianness (for example one serialised
+  on a big-endian machine), or whose payload xsum could not have produced
+  (§4).
 - `zuexact_internal_error`: accumulator overflow (§6) and anything that
   should not happen.
 
@@ -594,9 +639,10 @@ manually optimised loops.
 | D7 | SIMD | upstream defaults (`USE_SIMD` on, guarded by `__SSE2__`/`__AVX__`); an AVX2 runtime-dispatched copy only if Stage 0 shows a gain |
 | D8 | Info function | `zuexact_info()`, the package name (R1) |
 | D9 | Accumulator object | a value: classed raw vector, small accumulator behind an 8-byte header; serialisable; copy-on-modify; no external pointer |
-| D10 | Signed zero | `+0` always, as xsum and base `sum()` do; `-0` conventions of `fsum` and `Math.sumPrecise` documented as the alternative |
+| D10 | Signed zero | `+0` always for a sum whose exact value is zero, as xsum and base `sum()` do (a negative mean that underflows rounds to `-0`, IEEE's correct rounding, documented in `?xsum_mean`, bug hunt 2026-12-07); `-0` conventions of `fsum` and `Math.sumPrecise` documented as the alternative |
 | D11 | Complex and negation | in v0.1.0 scope |
 | D12 | The name | `zuexact` (free on CRAN, 2026-10-13); leaves room for later CORE-MATH functions under their own prefix |
+| D13 | Exact cross products (0.2.0, #49) | `xsum_crossprod(x, y = NULL)`, `t(x) %*% y` with every cell an `xsum_dot()` of two columns: one rounding per cell, §6 per cell as in `xsum_dot()`, no `na.rm`. Vectors are one column; matrices and data frames as in `xsum_rowsums()`; complex refused; row counts must match (`zuexact_invalid_argument`). Dimnames `list(colnames(x), colnames(y))` as `crossprod()`. `y = NULL` computes the upper triangle and mirrors it, exactly symmetric. O(n·p·q), no blocking or BLAS: for small matrices. Not in the C table; `tcrossprod()` waits until asked |
 
 ## 16. Open questions
 

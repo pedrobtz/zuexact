@@ -125,3 +125,30 @@ test_that("dot products are exact for operands near the top of the range", {
   expect_identical(xsum_dot(x, y), exact_dot(x, y))
   expect_identical(xsum_dot(c(x, 1), c(y, 2^-40)), exact_dot(c(x, 1), c(y, 2^-40)))
 })
+
+test_that("TwoProduct is exact for finite products near the top (#59)", {
+  skip_if_not_installed("gmp")
+  x <- 0x1.fffffffffffffp+511
+  expect_identical(xsum_dot(x, x), x * x)
+  expect_identical(xsum_sqnorm(x), x * x)
+  expect_identical(xsum_norm(x), sqrt(x * x))
+  expect_identical(xsum_dot(c(x, x), c(x, -x)), 0)
+  y <- 0x1.fffffffp+511
+  expect_identical(xsum_dot(c(y, 1), c(y, 1)), exact_dot(c(y, 1), c(y, 1)))
+  a <- 0x1.fffffffffffffp+600
+  b <- 0x1.fffffffffffffp+422
+  expect_identical(xsum_dot(c(a, -a), c(b, 0x1.ffffffffffffep+422)), exact_dot(c(a, -a), c(b, 0x1.ffffffffffffep+422)))
+  # Mantissas near all ones, products in [2^1023, 2^1024): the top binade.
+  withr::local_seed(61)
+  for (i in seq_len(if (on_cran()) 50L else 200L)) {
+    e <- sample(400:620, 1)
+    u <- (2 - 2^-sample(20:52, 1)) * 2^e
+    v <- (2 - 2^-sample(20:52, 1)) * 2^(1022 - e)
+    expect_true(is.finite(u * v) && abs(u * v) >= 2^1023)
+    expect_identical(
+      xsum_dot(c(u, 1), c(v, 2^-30)),
+      exact_dot(c(u, 1), c(v, 2^-30)),
+      info = sprintf("%a %a", u, v)
+    )
+  }
+})

@@ -112,7 +112,7 @@ SEXP zxe_rowsums(SEXP x, SEXP nrow_, SEXP ncol_, SEXP narm_) {
     }
     for (R_xlen_t t = 0; t < m; t++) {
       REAL(out)[r0 + t] =
-        zxe_apply_flags(flags[t], xsum_small_round(&acc[t]), &internal);
+        zxe_apply_flags(flags[t], zxe_small_round(&acc[t]), &internal);
     }
   }
   UNPROTECT(1);
@@ -147,7 +147,7 @@ SEXP zxe_by(SEXP x, SEXP nrow_, SEXP ncol_, SEXP code_, SEXP ng_, SEXP narm_) {
       }
     }
     for (R_xlen_t k = 0; k < ng * nc; k++) {
-      po[k] = zxe_apply_flags(flags[k], xsum_small_round(&acc[k]), &internal);
+      po[k] = zxe_apply_flags(flags[k], zxe_small_round(&acc[k]), &internal);
     }
   } else {
     /* Counting sort of row indices by group, then each group's rows of each

@@ -16,13 +16,26 @@ static void api_init(void *acc) {
   xsum_small_init((xsum_small_accumulator *) acc);
 }
 
+/* The table works on memory it did not make: a consumer may hand it the
+   bytes of an xsum_acc from R. A carry counter out of xsum's range would
+   make xsum_small_addv() walk outside the input vector (bug hunt
+   2026-12-07), so it is reset, which only forces an early propagation. */
+static xsum_small_accumulator *api_acc(void *acc) {
+  xsum_small_accumulator *s = (xsum_small_accumulator *) acc;
+  if (s->adds_until_propagate < 0 ||
+      s->adds_until_propagate > XSUM_SMALL_CARRY_TERMS) {
+    s->adds_until_propagate = 0;
+  }
+  return s;
+}
+
 static void api_add1(void *acc, double x) {
-  xsum_small_add1((xsum_small_accumulator *) acc, x);
+  xsum_small_add1(api_acc(acc), x);
 }
 
 static void api_addv(void *acc, const double *x, ptrdiff_t n) {
-  xsum_small_accumulator *s = (xsum_small_accumulator *) acc;
   if (n <= 0) return;
+  xsum_small_accumulator *s = api_acc(acc);
   if (n >= ZXE_LARGE_MIN) {
     xsum_large_accumulator *l = (xsum_large_accumulator *) malloc(sizeof *l);
     if (l != NULL) {
@@ -69,7 +82,7 @@ static void api_negate(void *acc) {
 static double api_round(const void *acc) {
   xsum_small_accumulator copy;
   memcpy(&copy, acc, sizeof copy);
-  return xsum_small_round(&copy);
+  return zxe_small_round(&copy);
 }
 
 static double api_div(const void *acc, unsigned n) {

@@ -1,0 +1,21 @@
+source("common.R")
+cc <- function(expr) { e <- tryCatch(expr, error = function(e) e); cat(deparse(substitute(expr)), " -> call:", deparse(conditionCall(e)), "| msg:", conditionMessage(e), "\n") }
+cc(xsum("a")); cc(xsum_mean("a")); cc(xsum_dot("a", 1)); cc(xsum_norm("a")); cc(xsum_sqnorm("a")); cc(xsum_cumsum("a")); cc(xsum_rowsums(1)); cc(xsum_by("a", 1)); cc(xsum_by(1, 1:2)); cc(xsum_acc("a")); cc(xsum_add(1, 1)); cc(xsum_value(1)); cc(as.double(structure(raw(3), class = "xsum_acc"))); cc(print(structure(raw(3), class = "xsum_acc")))
+cc(xsum_mean_value(xsum_acc(1), -1)); cc(xsum_mean_value(xsum_acc(1), 2^40)); cc(xsum_weighted_mean(1, 1:2)); cc(xsum_rowsums(matrix(1), na.rm = NA)); cc(xsum(1, na.rm = NA)); cc(xsum_dot(1:2, 1:3))
+cc(xsum_dot(numeric(3e9 %/% 1e9), 1:2))
+cc(xsum(matrix("a"))); cc(xsum(quote(a))); cc(xsum(sum)); cc(xsum(1, 2, "c", list())); cc(xsum(NULL, NULL, raw(1))); cc(xsum(expression(1)))
+cat("--- NA / NaN weighted\n")
+tr(xsum_weighted_mean(c(NA, 1), c(Inf, -Inf))); tr(xsum_weighted_mean(c(NA, 1), c(NaN, 1))); tr(xsum_weighted_mean(c(1, 1), c(Inf, -Inf))); tr(xsum_weighted_mean(c(NA, 1), c(1, -1))); tr(xsum_weighted_mean(c(NaN, 1), c(1, -1)))
+tr(xsum_weighted_mean(c(NA, 2), c(NA, 1), na.rm = TRUE)); tr(xsum_weighted_mean(c(3, 2), c(NA, 1), na.rm = TRUE)); tr(xsum_weighted_mean(c(Inf, 2), c(1, 1), na.rm = TRUE)); tr(xsum_weighted_mean(c(Inf, -Inf), c(1, 1)))
+cat("--- ALTREP / long\n")
+tr(xsum(1:100000)); tr(xsum(seq_len(2^31 + 5) ) == (2^31 + 5) * (2^31 + 6) / 2); tr(xsum_mean(1:1e8)); tr(xsum(seq(1, 1e7, by = 1))); tr(xsum(rev(seq_len(1e6)))); 
+x <- sort(runif(1e5)); tr(identical(xsum(x), xsum(x + 0)));  tr(xsum_cumsum(1:1e6)[1e6]); tr(xsum_dot(1:1e6, 1:1e6) == sum(as.numeric(1:1e6)^2)); tr(xsum_value(xsum_acc(1:1e7)))
+m <- matrix(1:1e6, 1000); tr(identical(xsum_rowsums(m), rowSums(m))); tr(identical(xsum_colsums(m), colSums(m)))
+al <- seq_len(12); dim(al) <- c(3, 4); tr(xsum_rowsums(al)); tr(xsum_colsums(al)); tr(xsum_by(al, c(1, 1, 2)))
+tr(xsum_by(1:1e6, rep(1:2, 5e5))); tr(xsum(c(1e6:1, NA_integer_), na.rm = TRUE)); 
+big <- 1:(2^31 + 2); tr(xsum_mean(big)); tr(length(big)); tr(xsum_mean_value(xsum_acc(big), length(big)))
+cat("--- info\n"); str(zuexact_info())
+cat("--- wrapped / deferred strings etc\n")
+tr(xsum(as.numeric(c("1", "2")))); x <- c(1.5, 2.5); attr(x, "foo") <- "bar"; tr(xsum(x)); tr(xsum(ts(1:3))); tr(xsum(structure(1:3, class = "integer"))); tr(xsum(structure(1:3, class = "numeric"))); tr(xsum(.leap.seconds[1])); tr(xsum(numeric_version("1")))
+tr(xsum(c(a=1), b=2)); tr(xsum(x=1, y=2)); tr(xsum(1, , 2)); tr(do.call(xsum, as.list(1:100))); tr(do.call(xsum, c(as.list(1:5), list(na.rm=TRUE)))); tr(Reduce(xsum, 1:10)); tr(sapply(list(1:3, numeric(), NULL), xsum))
+tr(xsum(na.rm = TRUE)); tr(xsum(NULL, na.rm = TRUE)); tr(xsum(1, NULL, 1i, NULL)); tr(xsum(TRUE, 1L, 1.5))

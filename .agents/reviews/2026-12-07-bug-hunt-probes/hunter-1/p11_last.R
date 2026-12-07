@@ -1,0 +1,12 @@
+source("common.R")
+d0 <- data.frame(a = 1:2)[, 0, drop = FALSE]
+tr(xsum_rowsums(d0)); tr(rowSums(d0)); tr(xsum_colsums(d0)); tr(xsum_by(d0, c("a", "b"))); tr(xsum_by(data.frame(a = c(NA, NA), b = c(1, 2)), c(1, 1), na.rm = TRUE))
+tr(xsum_by(1:3, factor(c("b", "a", "b"), levels = c("b", "a")))); tr(rowsum(1:3, factor(c("b", "a", "b"), levels = c("b", "a"))))
+tr(xsum_by(1:3, factor(c("10", "9", "10"), levels = c("9", "10")))); tr(rowsum(1:3, factor(c("10", "9", "10"), levels = c("9", "10"))))
+t1 <- table(c("a", "b", "a")); tr(xsum_by(t1, names(t1))); tr(xsum_cumsum(t1)); tr(xsum(t1)); tr(xsum_mean(t1)); tr(xsum_dot(t1, t1)); tr(xsum_acc(t1))
+tp <- tapply(c(1, 2, 3), c("a", "b", "a"), sum); tr(xsum(tp)); tr(xsum_by(tp, names(tp))); tr(rowsum(tp, names(tp)))
+e <- tryCatch(xsum_value(structure(raw(3), class = "xsum_acc")), error = function(e) e); print(conditionCall(e))
+e <- tryCatch(xsum_merge(xsum_acc(), structure(raw(3), class = "xsum_acc")), error = function(e) e); print(conditionCall(e))
+tr(xsum_mean_value(xsum_acc(c(1, NA), na.rm = TRUE), 1)); tr(xsum_acc(xsum_acc(1))); tr(xsum_add(xsum_acc(1), xsum_acc(2)))
+tr(xsum(xsum_acc(1))); tr(xsum_merge(xsum_acc(1), xsum_acc(2)) == xsum_acc(3)); tr(identical(xsum_acc(c(1, 2)), xsum_add(xsum_acc(1), 2))); tr(identical(xsum_acc(3), xsum_acc(c(1, 2)))); tr(identical(xsum_acc(c(1e20, 1, -1e20)), xsum_acc(1))); tr(identical(xsum_negate(xsum_negate(xsum_acc(0.1))), xsum_acc(0.1)))
+tr(identical(xsum_merge(xsum_acc(1), xsum_negate(xsum_acc(1))), xsum_acc()))

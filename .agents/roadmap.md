@@ -487,8 +487,6 @@ README lacked the CRAN install line. `urlchecker::url_check()` and
 - **Correctly rounded `exp`, `log`, `pow` from CORE-MATH** (design §2):
   a second vendored library with its own licence review; separate stage
   set after 0.1.0.
-- **Exact `crossprod()` for small matrices** (design §2): waits for a
-  consumer.
 - **Exact 64-bit division for means over 2^32 − 1 elements** (design
   §16 question 1): 0.1.0 signals `zuexact_count_error`; the long division
   is new numerics to contribute upstream first.

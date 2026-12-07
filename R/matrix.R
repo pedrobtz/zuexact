@@ -11,8 +11,9 @@
 #'
 #' @param x A numeric or logical matrix, or a data frame of numeric or
 #'   logical columns. For `xsum_by()`, also a vector.
-#' @param group A vector with one value per row of `x` (per element, for a
-#'   vector). `NA` is a group of its own, sorted last, as in [rowsum()].
+#' @param group An atomic vector with one value per row of `x` (per element,
+#'   for a vector). Groups are sorted, a factor by its levels, and `NA` is a
+#'   group of its own, sorted last, as in [rowsum()].
 #' @inheritParams xsum
 #' @return `xsum_rowsums()` and `xsum_colsums()` return a double vector named
 #'   by the row or column names. `xsum_by()` returns a double matrix with one
@@ -29,7 +30,11 @@ xsum_rowsums <- function(x, na.rm = FALSE) {
   check_flag(na.rm, "na.rm")
   x <- as_sum_matrix(x, "x")
   out <- check_status(.Call(
-    zxe_rowsums, x, as.double(nrow(x)), as.double(ncol(x)), na.rm
+    zxe_rowsums,
+    x,
+    as.double(nrow(x)),
+    as.double(ncol(x)),
+    na.rm
   ))
   names(out) <- rownames(x)
   out
@@ -41,7 +46,11 @@ xsum_colsums <- function(x, na.rm = FALSE) {
   check_flag(na.rm, "na.rm")
   x <- as_sum_matrix(x, "x")
   out <- check_status(.Call(
-    zxe_colsums, x, as.double(nrow(x)), as.double(ncol(x)), na.rm
+    zxe_colsums,
+    x,
+    as.double(nrow(x)),
+    as.double(ncol(x)),
+    na.rm
   ))
   names(out) <- colnames(x)
   out
@@ -51,7 +60,7 @@ xsum_colsums <- function(x, na.rm = FALSE) {
 #' @export
 xsum_by <- function(x, group, na.rm = FALSE) {
   check_flag(na.rm, "na.rm")
-  if (is.null(dim(x)) && !is.data.frame(x)) {
+  if (length(dim(x)) <= 1L && !is.data.frame(x)) {
     check_real(x, "x")
     x <- matrix(x, ncol = 1L)
   } else {
@@ -61,19 +70,29 @@ xsum_by <- function(x, group, na.rm = FALSE) {
     zuexact_abort(
       sprintf(
         "`group` must have one value per row of `x` (%d), not %d.",
-        nrow(x), length(group)
+        nrow(x),
+        length(group)
       ),
       "zuexact_invalid_argument"
     )
   }
-  if (is.factor(group)) {
-    group <- as.character(group)
+  if (!is.atomic(group)) {
+    zuexact_abort(
+      "`group` must be an atomic vector.",
+      "zuexact_invalid_argument"
+    )
   }
+  # A factor sorts by its levels, as in rowsum().
   levels <- sort(unique(group), na.last = TRUE)
   code <- match(group, levels)
   out <- check_status(.Call(
-    zxe_by, x, as.double(nrow(x)), as.double(ncol(x)), code,
-    as.double(length(levels)), na.rm
+    zxe_by,
+    x,
+    as.double(nrow(x)),
+    as.double(ncol(x)),
+    code,
+    as.double(length(levels)),
+    na.rm
   ))
   dimnames(out) <- list(as.character(levels), colnames(x))
   out
@@ -83,8 +102,7 @@ as_sum_matrix <- function(x, arg, call = sys.call(-1)) {
   if (is.data.frame(x)) {
     ok <- vapply(
       x,
-      function(col) typeof(col) %in% c("double", "integer", "logical") &&
-        !is.factor(col),
+      function(col) is.null(dim(col)) && is_number(col),
       logical(1)
     )
     if (!all(ok)) {
@@ -94,10 +112,11 @@ as_sum_matrix <- function(x, arg, call = sys.call(-1)) {
         call = call
       )
     }
+    # Plain columns first: as.matrix() turns a difftime column into text.
+    x[] <- lapply(x, as.vector)
     x <- as.matrix(x)
   }
-  if (!is.matrix(x) ||
-    !typeof(x) %in% c("double", "integer", "logical")) {
+  if (!is.matrix(x) || !is_number(x)) {
     zuexact_abort(
       sprintf("`%s` must be a numeric or logical matrix.", arg),
       "zuexact_invalid_argument",

@@ -1,4 +1,65 @@
-# zuexact (development version)
+# zuexact 0.2.0
+
+## Breaking changes
+
+* Matrices and data-frame columns pass the same class rule as vectors
+  (#51, #71). In 0.1.0 any double, integer or logical matrix was summed,
+  and any such column but a factor. Now a class other than `AsIs`,
+  `difftime`, `table`, `ts`, `mts`, `matrix` or `array` signals
+  `zuexact_invalid_argument`: strip the class from `haven_labelled`,
+  `units` or `zoo` data first (`unclass()`, `as.numeric()` or
+  `zoo::coredata()`). A data frame with a matrix column is refused too.
+
+## New features
+
+* `xsum_crossprod()` is an exact `crossprod()`: every cell is the
+  correctly rounded dot product of two columns, as `xsum_dot()` computes it
+  (#49).
+
+## Bug fixes
+
+* Classed vectors whose bits are not their value, such as
+  `I(bit64::as.integer64(5))`, a factor or a `Date`, are refused with
+  `zuexact_invalid_argument` instead of summed as bits (#51). The same rule
+  now covers matrices and data-frame columns (see Breaking changes).
+
+* `xsum_by()` orders factor groups by their levels, as `rowsum()` does,
+  instead of alphabetically (#50); accepts a one-dimensional array such as
+  the result of `tapply()` (#52); and refuses a group that is not atomic
+  with `zuexact_invalid_argument` (#57).
+
+* Errors name the function that was called (#57).
+
+* An accumulator merged past the top of its range (for example, merged
+  with itself 46 times) read as 0 or as a finite value of the wrong sign.
+  It now reads as the signed infinity, or signals `zuexact_internal_error`
+  beyond the range xsum can hold (#58, #70).
+
+* `xsum_dot()`, `xsum_sqnorm()` and `xsum_norm()` gave `Inf` or `NaN` for
+  some finite products just below the largest double, such as
+  `0x1.fffffffffffffp+511` squared, where TwoProduct is computed without a
+  hardware `fma()` (x86-64 builds by default) (#59).
+
+* Accumulator bytes are checked in full: undefined flag bits, a non-zero
+  reserved byte or padding, chunks out of range, `Inf` or `NaN` fields
+  that are neither, an infinity flag without an infinity, and a carry
+  counter out of range now signal `zuexact_accumulator_error`. Some of
+  these were undefined behaviour in xsum, and in the C table a negative
+  counter read outside the caller's vector (#42, #60, #68, #72). A
+  NaN from the C table that no flag explains reads as `NaN`, not as an internal error
+  (#61).
+
+* `xsum_add(acc, NULL)`, `xsum_mean_value()` (with `n = 0` too) and
+  `xsum_acc(NULL, na.rm = )` check their arguments before any shortcut, and
+  `xsum_mean_value(acc, 0)` keeps `NA` and `NaN` (#56).
+
+* `format()` and `print()` of an accumulator take `digits` (#54).
+
+* `?xsum_mean` says when a mean is `-0`, and `?xsum_weighted_mean` says
+  when its sums overflow and that zero weights are kept (#65).
+
+* `?xsum_dot` states its underflow limit correctly: a product too small to
+  keep can still decide the rounding of a normal-range result (#53).
 
 # zuexact 0.1.0
 

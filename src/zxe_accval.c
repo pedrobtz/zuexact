@@ -21,6 +21,7 @@
 #include "zxe_acc.h"
 #include <string.h>
 #include <limits.h>
+#include <stddef.h>
 
 #define ZXE_ACC_HEADER 8
 #define ZXE_ACC_VERSION 1
@@ -38,8 +39,31 @@ typedef struct {
   xsum_small_accumulator sacc;
 } acc_value;
 
+/* The largest chunk magnitude xsum can hold after k adds since its last
+   carry propagation (k = XSUM_SMALL_CARRY_TERMS - adds_until_propagate). A
+   propagated chunk is below 2^32 (two merged ones below 2^33), and each add
+   puts less than 2^32 into one chunk and less than 2^52 into the next
+   (mantissa >> (32 - low_exp) in xsum_add1_no_carry()). So 2^33 +
+   k (2^52 + 2^32) bounds every chunk xsum makes, and it is below 2^63 for
+   every k up to 2047: the remaining adds cannot overflow int64, which is
+   undefined behaviour in xsum (design §4, #42, #68). */
+static xsum_schunk chunk_max(int adds_until_propagate) {
+  xsum_schunk k = XSUM_SMALL_CARRY_TERMS - adds_until_propagate;
+  return ((xsum_schunk) 1 << 33) +
+    k * (((xsum_schunk) 1 << 52) + ((xsum_schunk) 1 << 32));
+}
+
+/* An Inf or NaN field is 0 or the bits of an infinity or a NaN. */
+static int special_ok(xsum_int bits) {
+  return bits == 0 ||
+    ((bits >> XSUM_MANTISSA_BITS) & XSUM_EXP_MASK) == XSUM_EXP_MASK;
+}
+
 /* Returns NULL if acc is valid, else a reason (signalled by the R side as
-   zuexact_accumulator_error). */
+   zuexact_accumulator_error). The payload is checked as well as the header:
+   accumulator bytes may come from readRDS(), a worker or a hand edit, and
+   are untrusted (design §4, #42). Only what xsum itself can produce is
+   accepted. */
 static const char *read_acc(SEXP acc, acc_value *v) {
   if (TYPEOF(acc) != RAWSXP || XLENGTH(acc) != ZXE_ACC_BYTES) {
     return "not an accumulator of this build's size";
@@ -48,9 +72,37 @@ static const char *read_acc(SEXP acc, acc_value *v) {
   if (memcmp(b, "ZXAC", 4) != 0) return "bad magic";
   if (b[4] != ZXE_ACC_VERSION) return "unknown layout version";
   if (b[5] != host_order()) return "made on a machine of the other byte order";
+  if (b[6] & ~(F_NA | F_NAN | F_PINF | F_NINF)) return "unknown flag bits";
+  if (b[7] != 0) return "reserved header byte is not zero";
   memset(v, 0, sizeof *v);
   v->flags = b[6];
   memcpy(&v->sacc, b + ZXE_ACC_HEADER, sizeof v->sacc);
+  /* Struct padding after the counter: zero in every accumulator written. */
+  size_t used = offsetof(xsum_small_accumulator, adds_until_propagate) +
+    sizeof v->sacc.adds_until_propagate;
+  for (size_t i = used; i < sizeof v->sacc; i++) {
+    if (b[ZXE_ACC_HEADER + i] != 0) return "padding is not zero";
+  }
+  if (v->sacc.adds_until_propagate < 0 ||
+      v->sacc.adds_until_propagate > XSUM_SMALL_CARRY_TERMS) {
+    return "the carry counter is out of range";
+  }
+  xsum_schunk cmax = chunk_max(v->sacc.adds_until_propagate);
+  for (int i = 0; i < XSUM_SCHUNKS; i++) {
+    xsum_schunk c = v->sacc.chunk[i];
+    if (c > cmax || c < -cmax) return "a chunk is out of range";
+  }
+  if (!special_ok(v->sacc.Inf) || !special_ok(v->sacc.NaN)) {
+    return "an Inf or NaN field is not an infinity or a NaN";
+  }
+  /* An infinity flag is set only with xsum's Inf field, or its NaN field:
+     +Inf and -Inf together make a NaN in Inf, which a merge moves to NaN
+     (#72). R's NA flag can stand alone: integer NA is flagged without
+     adding a NaN. */
+  if ((v->flags & (F_PINF | F_NINF)) && v->sacc.Inf == 0 &&
+      v->sacc.NaN == 0) {
+    return "an infinity flag without an infinity";
+  }
   return NULL;
 }
 
@@ -152,10 +204,12 @@ static double value_of(acc_value *v, double n, int *internal) {
   if (f & F_NA) return NA_REAL;
   if (f & F_NAN) return R_NaN;
   if ((f & F_PINF) && (f & F_NINF)) return R_NaN;
-  double r = n < 0 ? xsum_small_round(&v->sacc)
+  double r = n < 0 ? zxe_small_round(&v->sacc)
                    : xsum_small_div_unsigned(&v->sacc, (unsigned) n);
   if (ISNAN(r)) {
-    *internal = 1;
+    /* The overflow NaN of zxe_small_round(); any other NaN that no flag
+       explains came from a C-table consumer's NaN, and is a NaN. */
+    if (zxe_is_overflow_nan(r)) *internal = 1;
     return R_NaN;
   }
   return r;

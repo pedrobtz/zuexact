@@ -75,6 +75,48 @@ static SEXP ct_round_acc_c(SEXP acc) {
   return Rf_ScalarReal(z->round(copy));
 }
 
+/* Add x to the accumulator in an xsum_acc's bytes, with addv() (or add1()
+   one by one), and round. The bytes are not checked here: this is how the
+   table meets memory it did not make (zuexact #60). */
+static SEXP ct_add_acc_c(SEXP acc, SEXP x, SEXP one_) {
+  const zuexact_api *z = api();
+  if (TYPEOF(acc) != RAWSXP || (size_t) XLENGTH(acc) != 8 + z->acc_size) {
+    Rf_error("not an xsum_acc of this build");
+  }
+  double copy[ACC_DOUBLES];
+  memcpy(copy, RAW(acc) + 8, z->acc_size);
+  if (Rf_asLogical(one_) == TRUE) {
+    for (R_xlen_t i = 0; i < XLENGTH(x); i++) z->add1(copy, REAL(x)[i]);
+  } else {
+    z->addv(copy, REAL(x), XLENGTH(x));
+  }
+  return Rf_ScalarReal(z->round(copy));
+}
+
+/* An accumulator built in C, handed to R: the header of an xsum_acc
+   (design §4) with no R flags, then the table's bytes, unpropagated. */
+static SEXP ct_acc_bytes_c(SEXP x, SEXP one_) {
+  const zuexact_api *z = api();
+  double acc[ACC_DOUBLES];
+  z->init(acc);
+  if (Rf_asLogical(one_) == TRUE) {
+    for (R_xlen_t i = 0; i < XLENGTH(x); i++) z->add1(acc, REAL(x)[i]);
+  } else {
+    z->addv(acc, REAL(x), XLENGTH(x));
+  }
+  SEXP out = PROTECT(Rf_allocVector(RAWSXP, 8 + (R_xlen_t) z->acc_size));
+  unsigned char *b = RAW(out);
+  const unsigned int one = 1;
+  memcpy(b, "ZXAC", 4);
+  b[4] = 1;
+  b[5] = *(const unsigned char *) &one == 1 ? 1 : 2;
+  b[6] = 0;
+  b[7] = 0;
+  memcpy(b + 8, acc, z->acc_size);
+  UNPROTECT(1);
+  return out;
+}
+
 /* Sum x in `parts` interleaved slices, one accumulator each, then merge:
    the order-independence a parallel consumer relies on. */
 static SEXP ct_sum_parts_c(SEXP x, SEXP parts_) {
@@ -96,6 +138,8 @@ static const R_CallMethodDef methods[] = {
   {"ct_mean_c", (DL_FUNC) &ct_mean_c, 1},
   {"ct_round_acc_c", (DL_FUNC) &ct_round_acc_c, 1},
   {"ct_sum_parts_c", (DL_FUNC) &ct_sum_parts_c, 2},
+  {"ct_add_acc_c", (DL_FUNC) &ct_add_acc_c, 3},
+  {"ct_acc_bytes_c", (DL_FUNC) &ct_acc_bytes_c, 2},
   {NULL, NULL, 0}
 };
 

@@ -11,7 +11,7 @@ test_that("row and column sums equal xsum() of each slice", {
 
 test_that("row sums cross the row-block boundary correctly", {
   withr::local_seed(21)
-  m <- random_matrix(2500, 3)   # blocks of 1,024 rows: 1024, 1024, 452
+  m <- random_matrix(2500, 3) # blocks of 1,024 rows: 1024, 1024, 452
   m[1024, ] <- c(1e300, 1, -1e300)
   m[1025, ] <- c(-1e300, 2, 1e300)
   r <- xsum_rowsums(m)
@@ -49,7 +49,10 @@ test_that("special values apply cell by cell", {
   expect_identical(xsum_rowsums(m, na.rm = TRUE), c(3, 3, NaN, Inf, Inf))
   expect_identical(xsum_colsums(m), c(NA, NA, NaN))
   expect_identical(xsum_colsums(m, na.rm = TRUE), c(Inf, 2, NaN))
-  expect_identical(xsum_rowsums(matrix(1:4, 2) * NA_integer_), c(NA_real_, NA_real_))
+  expect_identical(
+    xsum_rowsums(matrix(1:4, 2) * NA_integer_),
+    c(NA_real_, NA_real_)
+  )
 })
 
 test_that("empty matrices", {
@@ -75,7 +78,10 @@ test_that("row sums of a tall matrix need memory for a block, not per row", {
 test_that("xsum_by() matches rowsum() in shape and is exact", {
   x <- c(1e20, 1, 2, -1e20)
   g <- c("x", "y", "y", "x")
-  expect_identical(xsum_by(x, g), matrix(c(0, 3), 2, dimnames = list(c("x", "y"), NULL)))
+  expect_identical(
+    xsum_by(x, g),
+    matrix(c(0, 3), 2, dimnames = list(c("x", "y"), NULL))
+  )
   withr::local_seed(22)
   m <- random_matrix(500, 3)
   colnames(m) <- c("a", "b", "c")
@@ -84,7 +90,11 @@ test_that("xsum_by() matches rowsum() in shape and is exact", {
   out <- xsum_by(m, g)
   expect_identical(dimnames(out), dimnames(ref))
   for (k in seq_len(nrow(out))) {
-    rows <- if (is.na(rownames(out)[k])) is.na(g) else g %in% as.numeric(rownames(out)[k])
+    rows <- if (is.na(rownames(out)[k])) {
+      is.na(g)
+    } else {
+      g %in% as.numeric(rownames(out)[k])
+    }
     expect_identical(out[k, ], apply(m[rows, , drop = FALSE], 2, xsum))
   }
 })
@@ -93,8 +103,8 @@ test_that("both grouped-sum paths give the same bits", {
   withr::local_seed(23)
   n <- 40000
   x <- stats::rnorm(n) * 2^sample(-30:30, n, TRUE)
-  few <- sample(1:10, n, TRUE)        # 10 cells: one accumulator per cell
-  many <- sample(1:20000, n, TRUE)    # 20,000 cells: counting sort
+  few <- sample(1:10, n, TRUE) # 10 cells: one accumulator per cell
+  many <- sample(1:20000, n, TRUE) # 20,000 cells: counting sort
   expect_identical(xsum_by(x, few)[, 1], vapply(split(x, few), xsum, double(1)))
   out <- xsum_by(x, many)[, 1]
   ref <- vapply(split(x, many), xsum, double(1))
@@ -112,8 +122,77 @@ test_that("grouped sums apply special values and na.rm per cell", {
 test_that("invalid input signals zuexact_invalid_argument", {
   expect_error(xsum_rowsums(1:3), class = "zuexact_invalid_argument")
   expect_error(xsum_colsums(matrix("a")), class = "zuexact_invalid_argument")
-  expect_error(xsum_rowsums(data.frame(a = "x")), class = "zuexact_invalid_argument")
+  expect_error(
+    xsum_rowsums(data.frame(a = "x")),
+    class = "zuexact_invalid_argument"
+  )
   expect_error(xsum_by(1:3, 1:2), class = "zuexact_invalid_argument")
   expect_error(xsum_by("a", 1), class = "zuexact_invalid_argument")
-  expect_error(xsum_rowsums(matrix(1), na.rm = NA), class = "zuexact_invalid_argument")
+  expect_error(
+    xsum_rowsums(matrix(1), na.rm = NA),
+    class = "zuexact_invalid_argument"
+  )
+})
+
+test_that("matrices obey the class rule of vectors (bug hunt 2026-12-07)", {
+  f <- factor(c("a", "b", "a", "b"))
+  dim(f) <- c(2, 2)
+  expect_error(xsum_rowsums(f), class = "zuexact_invalid_argument")
+  d <- Sys.Date() + 0:3
+  dim(d) <- c(2, 2)
+  expect_error(xsum_colsums(d), class = "zuexact_invalid_argument")
+  i64 <- structure(c(1, 2, 3, 4), dim = c(2L, 2L), class = "integer64")
+  expect_error(xsum_rowsums(i64), class = "zuexact_invalid_argument")
+  expect_error(
+    xsum_colsums(data.frame(a = structure(c(1, 2), class = "integer64"))),
+    class = "zuexact_invalid_argument"
+  )
+  expect_error(xsum_crossprod(f), class = "zuexact_invalid_argument")
+  # A table is counts, and a difftime column is seconds, as in xsum().
+  tb <- table(c(1, 1, 2), c("a", "b", "a"))
+  expect_identical(xsum_rowsums(tb), rowSums(tb) + 0)
+  df <- data.frame(a = as.difftime(c(1, 2), units = "secs"), b = c(3, 4))
+  expect_identical(xsum_colsums(df), c(a = 3, b = 7))
+})
+
+test_that("xsum_by() orders factor groups by level, as rowsum() (bug hunt)", {
+  g <- factor(c("b", "a", "b"), levels = c("b", "a"))
+  expect_identical(xsum_by(c(1, 2, 3), g), rowsum(c(1, 2, 3), g))
+  g <- factor(c("10", "9", "10", NA), levels = c("9", "10"))
+  expect_identical(
+    xsum_by(c(1, 2, 3, 4), g),
+    suppressWarnings(rowsum(c(1, 2, 3, 4), g))
+  )
+})
+
+test_that("xsum_by() takes a 1-d array as a vector (bug hunt)", {
+  tp <- tapply(c(1, 2, 3), c("a", "b", "a"), sum)
+  expect_identical(xsum_by(tp, names(tp)), rowsum(as.vector(tp), names(tp)))
+  expect_identical(
+    xsum_by(array(1:5, 5), c(1, 1, 2, 2, 2))[, 1],
+    c(`1` = 3, `2` = 12)
+  )
+})
+
+test_that("xsum_by() refuses a group that is not atomic (bug hunt)", {
+  expect_error(
+    xsum_by(c(1, 2), list(1, 2)),
+    class = "zuexact_invalid_argument"
+  )
+})
+
+test_that("time series matrices are numbers (#71)", {
+  m <- ts(matrix(c(1e20, 1, -1e20, 2, 3, 4), 3))
+  expect_identical(xsum_rowsums(m), c(1e20, 4, -1e20 + 4))
+  expect_identical(unname(xsum_colsums(m)), c(1, 9))
+  expect_identical(xsum(ts(c(1e20, 1, -1e20))), 1)
+  expect_identical(xsum_by(m, c(1, 1, 2))[, 1], c(`1` = 1e20 + 1, `2` = -1e20))
+})
+
+test_that("a data frame with a matrix column is refused (#71)", {
+  df <- data.frame(a = c(1, 2))
+  df$m <- I(matrix(1:4, 2))
+  expect_error(xsum_rowsums(df), class = "zuexact_invalid_argument")
+  expect_error(xsum_colsums(df), class = "zuexact_invalid_argument")
+  expect_error(xsum_by(df, c(1, 1)), class = "zuexact_invalid_argument")
 })
