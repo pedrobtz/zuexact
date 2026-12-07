@@ -31,9 +31,11 @@ A double of length one (complex for complex `x`).
 
 Special values follow the table in
 [`xsum()`](https://pedrobtz.github.io/zuexact/reference/xsum.md). The
-mean of no values is `NaN`, as in base R. xsum divides by a 32-bit
-count, so a mean over more than 2^32 - 1 terms signals a
-`zuexact_count_error`.
+mean of no values is `NaN`, as in base R. A mean of zeros is `0`. A
+negative mean too small for any double (below about 2.5e-324 in
+magnitude) rounds to `-0`, as IEEE rounding of a negative number does.
+xsum divides by a 32-bit count, so a mean over more than 2^32 - 1 terms
+signals a `zuexact_count_error`.
 
 ## See also
 

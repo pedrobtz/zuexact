@@ -15,7 +15,7 @@ an exact ratio of two superaccumulators is not available."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zuexact</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -78,7 +78,12 @@ an exact ratio of two superaccumulators is not available.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>With <code>na.rm = TRUE</code>, pairs where <code>x</code> is <code>NA</code> or <code>NaN</code> are removed, as in
-<code><a href="https://rdrr.io/r/stats/weighted.mean.html" class="external-link">stats::weighted.mean()</a></code>; <code>NA</code> weights are not removed.</p>
+<code><a href="https://rdrr.io/r/stats/weighted.mean.html" class="external-link">stats::weighted.mean()</a></code>; <code>NA</code> weights are not removed. Unlike
+<code><a href="https://rdrr.io/r/stats/weighted.mean.html" class="external-link">stats::weighted.mean()</a></code>, terms with zero weight are kept, so
+<code>0 * Inf</code> gives <code>NaN</code>.</p>
+<p>Because the two sums are rounded before the division, a sum beyond the
+largest double gives <code>Inf</code> or <code>NaN</code> even when the weighted mean itself
+is an ordinary number, for example weights near <code>.Machine$double.xmax</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

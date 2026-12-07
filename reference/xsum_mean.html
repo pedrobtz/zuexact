@@ -15,7 +15,7 @@ platform-dependent."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zuexact</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,8 +74,10 @@ platform-dependent.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Special values follow the table in <code><a href="xsum.html">xsum()</a></code>. The mean of no values is
-<code>NaN</code>, as in base R. xsum divides by a 32-bit count, so a mean over more
-than 2^32 - 1 terms signals a <code>zuexact_count_error</code>.</p>
+<code>NaN</code>, as in base R. A mean of zeros is <code>0</code>. A negative mean too small
+for any double (below about 2.5e-324 in magnitude) rounds to <code>-0</code>, as
+IEEE rounding of a negative number does. xsum divides by a 32-bit count,
+so a mean over more than 2^32 - 1 terms signals a <code>zuexact_count_error</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -35,7 +35,13 @@ A double of length one.
 
 With `na.rm = TRUE`, pairs where `x` is `NA` or `NaN` are removed, as in
 [`stats::weighted.mean()`](https://rdrr.io/r/stats/weighted.mean.html);
-`NA` weights are not removed.
+`NA` weights are not removed. Unlike
+[`stats::weighted.mean()`](https://rdrr.io/r/stats/weighted.mean.html),
+terms with zero weight are kept, so `0 * Inf` gives `NaN`.
+
+Because the two sums are rounded before the division, a sum beyond the
+largest double gives `Inf` or `NaN` even when the weighted mean itself
+is an ordinary number, for example weights near `.Machine$double.xmax`.
 
 ## See also
 

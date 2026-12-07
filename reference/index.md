@@ -24,6 +24,8 @@
   [`xsum_colsums()`](https://pedrobtz.github.io/zuexact/reference/xsum_rowsums.md)
   [`xsum_by()`](https://pedrobtz.github.io/zuexact/reference/xsum_rowsums.md)
   : Exactly rounded row, column and grouped sums
+- [`xsum_crossprod()`](https://pedrobtz.github.io/zuexact/reference/xsum_crossprod.md)
+  : Exactly rounded cross products
 
 ## Accumulators
 

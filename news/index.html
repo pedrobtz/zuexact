@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">zuexact</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,7 +34,29 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="zuexact-development-version">zuexact (development version)<a class="anchor" aria-label="anchor" href="#zuexact-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.2.0" id="zuexact-020">zuexact 0.2.0<a class="anchor" aria-label="anchor" href="#zuexact-020"></a></h2>
+<div class="section level3">
+<h3 id="breaking-changes-0-2-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-2-0"></a></h3>
+<ul><li>Matrices and data-frame columns pass the same class rule as vectors (<a href="https://github.com/pedrobtz/zuexact/issues/51" class="external-link">#51</a>, <a href="https://github.com/pedrobtz/zuexact/issues/71" class="external-link">#71</a>). In 0.1.0 any double, integer or logical matrix was summed, and any such column but a factor. Now a class other than <code>AsIs</code>, <code>difftime</code>, <code>table</code>, <code>ts</code>, <code>mts</code>, <code>matrix</code> or <code>array</code> signals <code>zuexact_invalid_argument</code>: strip the class from <code>haven_labelled</code>, <code>units</code> or <code>zoo</code> data first (<code><a href="https://rdrr.io/r/base/class.html" class="external-link">unclass()</a></code>, <code><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric()</a></code> or <code>zoo::coredata()</code>). A data frame with a matrix column is refused too.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-features-0-2-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-2-0"></a></h3>
+<ul><li>
+<code><a href="../reference/xsum_crossprod.html">xsum_crossprod()</a></code> is an exact <code><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">crossprod()</a></code>: every cell is the correctly rounded dot product of two columns, as <code><a href="../reference/xsum_dot.html">xsum_dot()</a></code> computes it (<a href="https://github.com/pedrobtz/zuexact/issues/49" class="external-link">#49</a>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-2-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-2-0"></a></h3>
+<ul><li><p>Classed vectors whose bits are not their value, such as <code>I(bit64::as.integer64(5))</code>, a factor or a <code>Date</code>, are refused with <code>zuexact_invalid_argument</code> instead of summed as bits (<a href="https://github.com/pedrobtz/zuexact/issues/51" class="external-link">#51</a>). The same rule now covers matrices and data-frame columns (see Breaking changes).</p></li>
+<li><p><code><a href="../reference/xsum_rowsums.html">xsum_by()</a></code> orders factor groups by their levels, as <code><a href="https://rdrr.io/r/base/rowsum.html" class="external-link">rowsum()</a></code> does, instead of alphabetically (<a href="https://github.com/pedrobtz/zuexact/issues/50" class="external-link">#50</a>); accepts a one-dimensional array such as the result of <code><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply()</a></code> (<a href="https://github.com/pedrobtz/zuexact/issues/52" class="external-link">#52</a>); and refuses a group that is not atomic with <code>zuexact_invalid_argument</code> (<a href="https://github.com/pedrobtz/zuexact/issues/57" class="external-link">#57</a>).</p></li>
+<li><p>Errors name the function that was called (<a href="https://github.com/pedrobtz/zuexact/issues/57" class="external-link">#57</a>).</p></li>
+<li><p>An accumulator merged past the top of its range (for example, merged with itself 46 times) read as 0 or as a finite value of the wrong sign. It now reads as the signed infinity, or signals <code>zuexact_internal_error</code> beyond the range xsum can hold (<a href="https://github.com/pedrobtz/zuexact/issues/58" class="external-link">#58</a>, <a href="https://github.com/pedrobtz/zuexact/issues/70" class="external-link">#70</a>).</p></li>
+<li><p><code><a href="../reference/xsum_dot.html">xsum_dot()</a></code>, <code><a href="../reference/xsum_dot.html">xsum_sqnorm()</a></code> and <code><a href="../reference/xsum_dot.html">xsum_norm()</a></code> gave <code>Inf</code> or <code>NaN</code> for some finite products just below the largest double, such as <code>0x1.fffffffffffffp+511</code> squared, where TwoProduct is computed without a hardware <code>fma()</code> (x86-64 builds by default) (<a href="https://github.com/pedrobtz/zuexact/issues/59" class="external-link">#59</a>).</p></li>
+<li><p>Accumulator bytes are checked in full: undefined flag bits, a non-zero reserved byte or padding, chunks out of range, <code>Inf</code> or <code>NaN</code> fields that are neither, an infinity flag without an infinity, and a carry counter out of range now signal <code>zuexact_accumulator_error</code>. Some of these were undefined behaviour in xsum, and in the C table a negative counter read outside the caller’s vector (<a href="https://github.com/pedrobtz/zuexact/issues/42" class="external-link">#42</a>, <a href="https://github.com/pedrobtz/zuexact/issues/60" class="external-link">#60</a>, <a href="https://github.com/pedrobtz/zuexact/issues/68" class="external-link">#68</a>, <a href="https://github.com/pedrobtz/zuexact/issues/72" class="external-link">#72</a>). A NaN from the C table that no flag explains reads as <code>NaN</code>, not as an internal error (<a href="https://github.com/pedrobtz/zuexact/issues/61" class="external-link">#61</a>).</p></li>
+<li><p><code>xsum_add(acc, NULL)</code>, <code><a href="../reference/xsum_acc.html">xsum_mean_value()</a></code> (with <code>n = 0</code> too) and <code>xsum_acc(NULL, na.rm = )</code> check their arguments before any shortcut, and <code>xsum_mean_value(acc, 0)</code> keeps <code>NA</code> and <code>NaN</code> (<a href="https://github.com/pedrobtz/zuexact/issues/56" class="external-link">#56</a>).</p></li>
+<li><p><code><a href="https://rdrr.io/r/base/format.html" class="external-link">format()</a></code> and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> of an accumulator take <code>digits</code> (<a href="https://github.com/pedrobtz/zuexact/issues/54" class="external-link">#54</a>).</p></li>
+<li><p><code><a href="../reference/xsum_mean.html">?xsum_mean</a></code> says when a mean is <code>-0</code>, and <code><a href="../reference/xsum_weighted_mean.html">?xsum_weighted_mean</a></code> says when its sums overflow and that zero weights are kept (<a href="https://github.com/pedrobtz/zuexact/issues/65" class="external-link">#65</a>).</p></li>
+<li><p><code><a href="../reference/xsum_dot.html">?xsum_dot</a></code> states its underflow limit correctly: a product too small to keep can still decide the rounding of a normal-range result (<a href="https://github.com/pedrobtz/zuexact/issues/53" class="external-link">#53</a>).</p></li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="zuexact-010">zuexact 0.1.0<a class="anchor" aria-label="anchor" href="#zuexact-010"></a></h2><p class="text-muted">CRAN release: 2026-10-22</p>

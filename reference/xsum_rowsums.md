@@ -30,8 +30,9 @@ xsum_by(x, group, na.rm = FALSE)
 
 - group:
 
-  A vector with one value per row of `x` (per element, for a vector).
-  `NA` is a group of its own, sorted last, as in
+  An atomic vector with one value per row of `x` (per element, for a
+  vector). Groups are sorted, a factor by its levels, and `NA` is a
+  group of its own, sorted last, as in
   [`rowsum()`](https://rdrr.io/r/base/rowsum.html).
 
 ## Value
