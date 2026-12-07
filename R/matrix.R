@@ -51,7 +51,7 @@ xsum_colsums <- function(x, na.rm = FALSE) {
 #' @export
 xsum_by <- function(x, group, na.rm = FALSE) {
   check_flag(na.rm, "na.rm")
-  if (is.null(dim(x)) && !is.data.frame(x)) {
+  if (length(dim(x)) <= 1L && !is.data.frame(x)) {
     check_real(x, "x")
     x <- matrix(x, ncol = 1L)
   } else {
@@ -66,9 +66,13 @@ xsum_by <- function(x, group, na.rm = FALSE) {
       "zuexact_invalid_argument"
     )
   }
-  if (is.factor(group)) {
-    group <- as.character(group)
+  if (!is.atomic(group)) {
+    zuexact_abort(
+      "`group` must be an atomic vector.",
+      "zuexact_invalid_argument"
+    )
   }
+  # A factor sorts by its levels, as in rowsum().
   levels <- sort(unique(group), na.last = TRUE)
   code <- match(group, levels)
   out <- check_status(.Call(
@@ -81,12 +85,7 @@ xsum_by <- function(x, group, na.rm = FALSE) {
 
 as_sum_matrix <- function(x, arg, call = sys.call(-1)) {
   if (is.data.frame(x)) {
-    ok <- vapply(
-      x,
-      function(col) typeof(col) %in% c("double", "integer", "logical") &&
-        !is.factor(col),
-      logical(1)
-    )
+    ok <- vapply(x, function(col) is.null(dim(col)) && is_number(col), logical(1))
     if (!all(ok)) {
       zuexact_abort(
         sprintf("Every column of `%s` must be numeric or logical.", arg),
@@ -94,10 +93,11 @@ as_sum_matrix <- function(x, arg, call = sys.call(-1)) {
         call = call
       )
     }
+    # Plain columns first: as.matrix() turns a difftime column into text.
+    x[] <- lapply(x, as.vector)
     x <- as.matrix(x)
   }
-  if (!is.matrix(x) ||
-    !typeof(x) %in% c("double", "integer", "logical")) {
+  if (!is.matrix(x) || !is_number(x)) {
     zuexact_abort(
       sprintf("`%s` must be a numeric or logical matrix.", arg),
       "zuexact_invalid_argument",

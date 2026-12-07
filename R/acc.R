@@ -48,11 +48,13 @@
 #' b <- xsum_acc(0.3)
 #' xsum_value(xsum_merge(a, xsum_negate(b)))
 xsum_acc <- function(x = NULL, na.rm = FALSE) {
+  check_flag(na.rm, "na.rm")
   acc <- new_acc(.Call(zxe_acc_new))
   if (is.null(x)) {
     return(acc)
   }
-  xsum_add(acc, x, na.rm = na.rm)
+  check_real(x, "x")
+  new_acc(acc_status(.Call(zxe_acc_add, unclass(acc), x, na.rm)))
 }
 
 #' @rdname xsum_acc
@@ -64,7 +66,8 @@ xsum_add <- function(acc, x, na.rm = FALSE) {
     return(acc)
   }
   check_real(x, "x")
-  new_acc(acc_status(.Call(zxe_acc_add, unclass(acc), x, na.rm)))
+  bytes <- acc_status(.Call(zxe_acc_add, unclass(acc), x, na.rm))
+  new_acc(bytes)
 }
 
 #' @rdname xsum_acc
@@ -72,21 +75,24 @@ xsum_add <- function(acc, x, na.rm = FALSE) {
 xsum_merge <- function(acc, other) {
   check_acc(acc, "acc")
   check_acc(other, "other")
-  new_acc(acc_status(.Call(zxe_acc_merge, unclass(acc), unclass(other))))
+  bytes <- acc_status(.Call(zxe_acc_merge, unclass(acc), unclass(other)))
+  new_acc(bytes)
 }
 
 #' @rdname xsum_acc
 #' @export
 xsum_negate <- function(acc) {
   check_acc(acc, "acc")
-  new_acc(acc_status(.Call(zxe_acc_negate, unclass(acc))))
+  bytes <- acc_status(.Call(zxe_acc_negate, unclass(acc)))
+  new_acc(bytes)
 }
 
 #' @rdname xsum_acc
 #' @export
 xsum_value <- function(acc) {
   check_acc(acc, "acc")
-  check_status(acc_status(.Call(zxe_acc_value, unclass(acc), -1)))
+  value <- acc_status(.Call(zxe_acc_value, unclass(acc), -1))
+  check_status(value)
 }
 
 #' @rdname xsum_acc
@@ -101,12 +107,16 @@ xsum_mean_value <- function(acc, n) {
     )
   }
   if (n == 0) {
-    return(NaN)
+    # No terms: NaN, unless the accumulator holds NA or NaN (design §6);
+    # its bytes are validated either way.
+    value <- acc_status(.Call(zxe_acc_value, unclass(acc), -1))
+    return(if (is.na(value)) value else NaN)
   }
   if (n > 2^32 - 1) {
     check_status(structure(NA_real_, zxe_status = "count"))
   }
-  check_status(acc_status(.Call(zxe_acc_value, unclass(acc), as.double(n))))
+  value <- acc_status(.Call(zxe_acc_value, unclass(acc), as.double(n)))
+  check_status(value)
 }
 
 #' @export
@@ -115,8 +125,8 @@ as.double.xsum_acc <- function(x, ...) {
 }
 
 #' @export
-format.xsum_acc <- function(x, ...) {
-  paste0("<xsum_acc> ", format(xsum_value(x), digits = 17, ...))
+format.xsum_acc <- function(x, digits = 17L, ...) {
+  paste0("<xsum_acc> ", format(xsum_value(x), digits = digits, ...))
 }
 
 #' @export

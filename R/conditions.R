@@ -34,11 +34,18 @@ check_status <- function(value, call = sys.call(-1)) {
   )
 }
 
-# A single real vector: double, integer or logical, not a factor.
+# The one class rule for every entry point: an unclassed vector or matrix of
+# the given types, or one whose only classes are AsIs, difftime (a number of
+# units) and table (counts). Any other class (factor, Date, integer64) may
+# hold bits that are not its value, so it is refused.
+is_number <- function(x, types = c("double", "integer", "logical")) {
+  typeof(x) %in% types &&
+    (!is.object(x) || all(class(x) %in% c("AsIs", "difftime", "table")))
+}
+
+# A single real vector: double, integer or logical.
 check_real <- function(x, arg, call = sys.call(-1)) {
-  ok <- typeof(x) %in% c("double", "integer", "logical") && !is.factor(x) &&
-    (!is.object(x) || inherits(x, c("difftime", "AsIs")))
-  if (!ok) {
+  if (!is_number(x)) {
     zuexact_abort(
       sprintf(
         "`%s` must be a numeric or logical vector, not %s.",
@@ -63,14 +70,12 @@ check_same_length <- function(x, y, xarg, yarg, call = sys.call(-1)) {
   }
 }
 
-# The inputs xsum() and friends accept: NULL, double, integer, logical and
-# complex vectors that are not factors. Attributes (names, dim) are ignored.
+# The inputs xsum() and friends accept: NULL, and double, integer, logical
+# and complex vectors under the class rule of is_number(). Attributes
+# (names, dim) are ignored.
 is_summable <- function(x) {
   is.null(x) ||
-    (typeof(x) %in% c("double", "integer", "logical", "complex") &&
-      !is.factor(x) && !is.object(x)) ||
-    (is.object(x) && typeof(x) %in% c("double", "integer") &&
-      inherits(x, c("difftime", "AsIs")))
+    is_number(x, c("double", "integer", "logical", "complex"))
 }
 
 check_flag <- function(x, arg, call = sys.call(-1)) {

@@ -145,3 +145,34 @@ test_that("print and format show the rounded value", {
   expect_identical(format(acc), "<xsum_acc> 1")
   expect_output(print(acc), "<xsum_acc> 1", fixed = TRUE)
 })
+
+test_that("format() and print() take digits (bug hunt 2026-12-07)", {
+  acc <- xsum_acc(1 / 3)
+  expect_identical(format(acc, digits = 5), "<xsum_acc> 0.33333")
+  expect_output(print(acc, digits = 3), "<xsum_acc> 0.333", fixed = TRUE)
+  expect_identical(format(acc), paste0("<xsum_acc> ", format(1 / 3, digits = 17)))
+})
+
+test_that("no shortcut skips validation (bug hunt 2026-12-07)", {
+  bytes <- unclass(xsum_acc(1))
+  bytes[5] <- as.raw(99)
+  expect_error(xsum_mean_value(new_acc(bytes), 0), class = "zuexact_accumulator_error")
+  expect_identical(xsum_mean_value(xsum_acc(NA), 0), NA_real_)
+  expect_identical(xsum_mean_value(xsum_acc(), 0), NaN)
+  expect_error(xsum_acc(NULL, na.rm = "x"), class = "zuexact_invalid_argument")
+  expect_error(xsum_acc(NULL, na.rm = NA), class = "zuexact_invalid_argument")
+})
+
+test_that("errors name the function the user called (bug hunt)", {
+  bytes <- unclass(xsum_acc(1))
+  bytes[1] <- as.raw(0)
+  bad <- new_acc(bytes)
+  cnd <- tryCatch(xsum_value(bad), error = identity)
+  expect_identical(conditionCall(cnd)[[1]], quote(xsum_value))
+  cnd <- tryCatch(xsum_merge(bad, xsum_acc()), error = identity)
+  expect_identical(conditionCall(cnd)[[1]], quote(xsum_merge))
+  cnd <- tryCatch(xsum_acc("a"), error = identity)
+  expect_identical(conditionCall(cnd)[[1]], quote(xsum_acc))
+  cnd <- tryCatch(xsum_norm("a"), error = identity)
+  expect_identical(conditionCall(cnd)[[1]], quote(xsum_norm))
+})

@@ -165,3 +165,21 @@ test_that("zuexact_info() describes the build", {
   expect_type(info$fma_hardware, "logical")
   expect_type(info$long_double, "logical")
 })
+
+test_that("one class rule on every entry point (bug hunt 2026-12-07)", {
+  int64 <- structure(5, class = "integer64") # bits that are not its value
+  for (f in list(xsum, xsum_mean, xsum_cumsum, xsum_sqnorm, xsum_acc)) {
+    expect_error(f(I(int64)), class = "zuexact_invalid_argument")
+    expect_error(f(int64), class = "zuexact_invalid_argument")
+    expect_error(f(Sys.Date()), class = "zuexact_invalid_argument")
+    expect_error(f(I(Sys.Date())), class = "zuexact_invalid_argument")
+    expect_error(f(factor(1:2)), class = "zuexact_invalid_argument")
+  }
+  # AsIs, difftime and table are numbers, wherever they are passed.
+  expect_identical(xsum(I(TRUE)), xsum_value(xsum_acc(I(TRUE))))
+  expect_identical(xsum(I(1i)), 1i)
+  expect_identical(xsum(table(c(1, 1, 2))), 3)
+  expect_identical(xsum_acc(table(c(1, 1, 2)))[] , xsum_acc(c(2L, 1L))[])
+  expect_identical(xsum_dot(table(c(1, 1, 2)), c(1, 1)), 3)
+  expect_identical(xsum(as.difftime(c(1, 2), units = "secs")), 3)
+})

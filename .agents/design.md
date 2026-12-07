@@ -460,7 +460,13 @@ documented conditions:
   for binary64); below that the low bits of the error fall off the bottom
   of the double range. Products of ordinary data never go there; the
   documentation states the limit, and the rational oracle (§11) checks it
-  with inputs that cross it.
+  with inputs that cross it. The limit is on any product, not only on dot
+  products made of tiny products alone: a product too small for the
+  accumulator (below 2^-1074, or an error term that underflows) is lost,
+  and when it is what breaks a rounding tie of the others, a normal-range
+  result can be one ulp off (bug hunt 2026-12-07: `x = c(-0x1.8f796644p-386,
+  0x1.54a0b84p-184)`, `y = c(0x1.8b0a736p-829, -0x1.18644f2p-621)`). The
+  accumulator cannot hold such a value, so this stays a documented limit.
 - **No product overflows.** A single `x·y` beyond `DBL_MAX` is `±Inf` and
   the result is `±Inf` (or `NaN`, per §6) even if the exact dot product is
   finite. Rescaling is out of scope; documented.
@@ -484,7 +490,13 @@ Every condition inherits `zuexact_error`:
 
 - `zuexact_invalid_argument`: non-numeric input, mismatched lengths in
   `xsum_dot()` and `xsum_weighted_mean()`, a group of the wrong length,
-  a non-matrix to `xsum_rowsums()`.
+  a non-matrix to `xsum_rowsums()`. "Numeric" is one rule on every entry
+  point, vectors, matrices and data-frame columns alike (`is_number()`,
+  0.2.0): double, integer or logical (and complex where accepted), either
+  unclassed or with no class but `AsIs`, `difftime` (a number of units) and
+  `table` (counts). Any other class (factor, `Date`, `integer64`) may hold
+  bits that are not its value and is refused; the bug hunt of 2026-12-07
+  found `I(integer64)` and factor matrices summed as their bits.
 - `zuexact_count_error`: a mean over more than 2^32 − 1 elements, which
   xsum's division does not cover (§16).
 - `zuexact_accumulator_error`: an `xsum_acc` whose header does not match

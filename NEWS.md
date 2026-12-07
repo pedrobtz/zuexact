@@ -6,6 +6,30 @@
   correctly rounded dot product of two columns, as `xsum_dot()` computes it
   (#49).
 
+## Bug fixes
+
+* `xsum_by()` orders factor groups by their levels, as `rowsum()` does,
+  instead of alphabetically (#50), and accepts a one-dimensional array such
+  as the result of `tapply()` (#52).
+
+* One rule decides what counts as numeric, for vectors, matrices and
+  data-frame columns alike: unclassed, or classed only `AsIs`, `difftime` or
+  `table`. Classed data whose bits are not its value (`integer64`, a factor
+  or `Date` matrix, `I()` around either) is now refused with
+  `zuexact_invalid_argument` instead of summed as bits (#51).
+
+* `format()` and `print()` of an accumulator take `digits` (#54).
+
+* `xsum_mean_value(acc, 0)` checks the accumulator and keeps `NA` and `NaN`;
+  `xsum_acc(NULL, na.rm = )` checks `na.rm` (#56).
+
+* Errors name the function that was called, and `xsum_by()` refuses a
+  group that is not atomic with `zuexact_invalid_argument` (#57).
+
+* The documentation of `xsum_dot()` states its underflow limit correctly:
+  a product too small to keep can still decide the rounding of a
+  normal-range result (#53).
+
 # zuexact 0.1.0
 
 First release.

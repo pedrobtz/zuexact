@@ -117,3 +117,44 @@ test_that("invalid input signals zuexact_invalid_argument", {
   expect_error(xsum_by("a", 1), class = "zuexact_invalid_argument")
   expect_error(xsum_rowsums(matrix(1), na.rm = NA), class = "zuexact_invalid_argument")
 })
+
+test_that("matrices obey the class rule of vectors (bug hunt 2026-12-07)", {
+  f <- factor(c("a", "b", "a", "b"))
+  dim(f) <- c(2, 2)
+  expect_error(xsum_rowsums(f), class = "zuexact_invalid_argument")
+  d <- Sys.Date() + 0:3
+  dim(d) <- c(2, 2)
+  expect_error(xsum_colsums(d), class = "zuexact_invalid_argument")
+  i64 <- structure(c(1, 2, 3, 4), dim = c(2L, 2L), class = "integer64")
+  expect_error(xsum_rowsums(i64), class = "zuexact_invalid_argument")
+  expect_error(
+    xsum_colsums(data.frame(a = structure(c(1, 2), class = "integer64"))),
+    class = "zuexact_invalid_argument"
+  )
+  expect_error(xsum_crossprod(f), class = "zuexact_invalid_argument")
+  # A table is counts, and a difftime column is seconds, as in xsum().
+  tb <- table(c(1, 1, 2), c("a", "b", "a"))
+  expect_identical(xsum_rowsums(tb), rowSums(tb) + 0)
+  df <- data.frame(a = as.difftime(c(1, 2), units = "secs"), b = c(3, 4))
+  expect_identical(xsum_colsums(df), c(a = 3, b = 7))
+})
+
+test_that("xsum_by() orders factor groups by level, as rowsum() (bug hunt)", {
+  g <- factor(c("b", "a", "b"), levels = c("b", "a"))
+  expect_identical(xsum_by(c(1, 2, 3), g), rowsum(c(1, 2, 3), g))
+  g <- factor(c("10", "9", "10", NA), levels = c("9", "10"))
+  expect_identical(xsum_by(c(1, 2, 3, 4), g), suppressWarnings(rowsum(c(1, 2, 3, 4), g)))
+})
+
+test_that("xsum_by() takes a 1-d array as a vector (bug hunt)", {
+  tp <- tapply(c(1, 2, 3), c("a", "b", "a"), sum)
+  expect_identical(xsum_by(tp, names(tp)), rowsum(as.vector(tp), names(tp)))
+  expect_identical(xsum_by(array(1:5, 5), c(1, 1, 2, 2, 2))[, 1], c(`1` = 3, `2` = 12))
+})
+
+test_that("xsum_by() refuses a group that is not atomic (bug hunt)", {
+  expect_error(
+    xsum_by(c(1, 2), list(1, 2)),
+    class = "zuexact_invalid_argument"
+  )
+})

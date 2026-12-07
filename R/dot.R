@@ -12,9 +12,13 @@
 #' @section Limits:
 #' The product error is exact only while each product is above about
 #' 2^-970 in magnitude (about 1e-292). Below that, the low bits of the error
-#' are lost to underflow, so a dot product made only of such tiny products
-#' can be off in its last bits. A product whose magnitude exceeds the
-#' largest double is `Inf` even if the exact dot product would be finite.
+#' are lost to underflow, and a product below the smallest subnormal
+#' (about 5e-324) is lost entirely. Usually that changes nothing, but when
+#' such a lost amount is what decides a rounding tie of the other products,
+#' the result can be one unit in the last place off, even if it is a normal
+#' number. Data whose products all stay above about 1e-292 is unaffected.
+#' A product whose magnitude exceeds the largest double is `Inf` even if the
+#' exact dot product would be finite.
 #'
 #' @section Special values:
 #' Any `NA` in `x` or `y` gives `NA`. Otherwise a `NaN` product (a `NaN`
@@ -49,7 +53,8 @@ xsum_sqnorm <- function(x) {
 #' @rdname xsum_dot
 #' @export
 xsum_norm <- function(x) {
-  sqrt(xsum_sqnorm(x))
+  check_real(x, "x")
+  sqrt(.Call(zxe_dot, x, x))
 }
 
 #' Exactly rounded cross products
