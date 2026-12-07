@@ -51,3 +51,76 @@ xsum_sqnorm <- function(x) {
 xsum_norm <- function(x) {
   sqrt(xsum_sqnorm(x))
 }
+
+#' Exactly rounded cross products
+#'
+#' `xsum_crossprod(x, y)` is an exact version of [base::crossprod()],
+#' `t(x) %*% y`: every cell is the correctly rounded exact dot product of a
+#' column of `x` and a column of `y`, as [xsum_dot()] computes it. One
+#' rounding per cell.
+#'
+#' It is meant for small matrices. Each cell costs a pass over the rows with
+#' TwoProduct and no blocking or BLAS, so the time grows with
+#' `nrow(x) * ncol(x) * ncol(y)`.
+#'
+#' With `y = NULL` the result is `xsum_crossprod(x, x)`, computed once per
+#' pair of columns and mirrored, so it is exactly symmetric.
+#'
+#' @section Special values:
+#' Cell by cell, as in [xsum_dot()]: any `NA` in either column gives `NA`;
+#' otherwise a `NaN` product gives `NaN`; infinite products of both signs
+#' give `NaN`; infinite products of one sign give that infinity. The limits
+#' of [xsum_dot()] on tiny and huge products apply to each cell.
+#'
+#' @param x A numeric or logical matrix, a data frame of numeric or logical
+#'   columns, or a vector, which is taken as one column.
+#' @param y As `x`, with as many rows as `x`, or `NULL` for `x` itself.
+#' @return A double matrix with `ncol(x)` rows and `ncol(y)` columns, with
+#'   the dimnames [base::crossprod()] gives.
+#' @seealso [xsum_dot()] for one pair of vectors.
+#' @export
+#' @examples
+#' x <- cbind(c(1e8 + 1, 1), c(1, 1))
+#' y <- cbind(c(1e8 - 1, -1e16), c(1e20, -1e20))
+#' crossprod(x, y)
+#' xsum_crossprod(x, y)
+xsum_crossprod <- function(x, y = NULL) {
+  x <- as_cross_matrix(x, "x")
+  if (!is.null(y)) {
+    y <- as_cross_matrix(y, "y")
+    if (nrow(x) != nrow(y)) {
+      zuexact_abort(
+        sprintf(
+          "`x` and `y` must have the same number of rows, not %.0f and %.0f.",
+          as.double(nrow(x)),
+          as.double(nrow(y))
+        ),
+        "zuexact_invalid_argument"
+      )
+    }
+  }
+  out <- .Call(
+    zxe_crossprod,
+    x,
+    y,
+    as.double(nrow(x)),
+    as.double(ncol(x)),
+    as.double(if (is.null(y)) ncol(x) else ncol(y))
+  )
+  cx <- colnames(x)
+  cy <- if (is.null(y)) cx else colnames(y)
+  if (!is.null(cx) || !is.null(cy)) {
+    dimnames(out) <- list(cx, cy)
+  }
+  out
+}
+
+# A vector becomes one column, as in crossprod(); matrices and data frames
+# are checked as in xsum_rowsums().
+as_cross_matrix <- function(x, arg, call = sys.call(-1)) {
+  if (is.null(dim(x)) && !is.data.frame(x)) {
+    check_real(x, arg, call = call)
+    return(matrix(x, ncol = 1L))
+  }
+  as_sum_matrix(x, arg, call = call)
+}

@@ -35,15 +35,15 @@ file: `CLAUDE.md` orients, the design decides.
 `xsum_cumsum()`, `xsum_dot()`, `xsum_sqnorm()`, `xsum_norm()`, the
 accumulator values (`xsum_acc()`, `xsum_add()`, `xsum_merge()`,
 `xsum_negate()`, `xsum_value()`, `xsum_mean_value()`), `xsum_rowsums()`,
-`xsum_colsums()`, `xsum_by()` and `zuexact_info()`, plus the registered C
-table `zuexact_api_v1` (`inst/include/zuexact.h`). Results are proven against
+`xsum_colsums()`, `xsum_by()`, `xsum_crossprod()` (new for 0.2.0) and
+`zuexact_info()`, plus the registered C table `zuexact_api_v1` (`inst/include/zuexact.h`). Results are proven against
 exact rationals, `PreciseSums::fsum()`, the test262 vectors and
 ill-conditioned inputs, and must be bit-identical on every CI leg.
 
 ## Versions and dependents
 
 The current version's parent issue is
-[v0.1.1 (#25)](https://github.com/pedrobtz/zuexact/issues/25). The 0.1.0
+[v0.2.0 (#25)](https://github.com/pedrobtz/zuexact/issues/25). The 0.1.0
 parent was [#2](https://github.com/pedrobtz/zuexact/issues/2) and its
 submission issue [#12](https://github.com/pedrobtz/zuexact/issues/12). No
 sibling depends on zuexact yet; `daffiz` and `qio` are the candidate

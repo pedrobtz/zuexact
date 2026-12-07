@@ -135,7 +135,6 @@ The one-line statement that governs every decision below:
   carried by TwoSum).
 - Correctly rounded `exp`, `log`, `pow` from CORE-MATH, the other half of
   "bitwise reproducible numerics".
-- Exact `crossprod()` for small matrices.
 - `float32` input (Xsum.jl and the Rust crate both decline it today;
   R has no native single-precision vector).
 
@@ -276,6 +275,7 @@ xsum_dot(x, y)
 xsum_sqnorm(x); xsum_norm(x)              # norm: two roundings, documented
 xsum_rowsums(x, na.rm = FALSE); xsum_colsums(x, na.rm = FALSE)
 xsum_by(x, group, na.rm = FALSE)          # like rowsum(), exact
+xsum_crossprod(x, y = NULL)               # like crossprod(), exact (0.2.0, D13)
 
 acc <- xsum_acc(x = NULL)                 # a value; optional initial data
 acc <- xsum_add(acc, x)                   # returns the new accumulator
@@ -597,6 +597,7 @@ manually optimised loops.
 | D10 | Signed zero | `+0` always, as xsum and base `sum()` do; `-0` conventions of `fsum` and `Math.sumPrecise` documented as the alternative |
 | D11 | Complex and negation | in v0.1.0 scope |
 | D12 | The name | `zuexact` (free on CRAN, 2026-10-13); leaves room for later CORE-MATH functions under their own prefix |
+| D13 | Exact cross products (0.2.0, #49) | `xsum_crossprod(x, y = NULL)`, `t(x) %*% y` with every cell an `xsum_dot()` of two columns: one rounding per cell, §6 per cell as in `xsum_dot()`, no `na.rm`. Vectors are one column; matrices and data frames as in `xsum_rowsums()`; complex refused; row counts must match (`zuexact_invalid_argument`). Dimnames `list(colnames(x), colnames(y))` as `crossprod()`. `y = NULL` computes the upper triangle and mirrors it, exactly symmetric. O(n·p·q), no blocking or BLAS: for small matrices. Not in the C table; `tcrossprod()` waits until asked |
 
 ## 16. Open questions
 

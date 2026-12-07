@@ -27,6 +27,7 @@ SEXP zxe_info(void);
 SEXP zxe_mean(SEXP args, SEXP narm);
 SEXP zxe_dot(SEXP x, SEXP y);
 SEXP zxe_cumsum(SEXP x);
+SEXP zxe_crossprod(SEXP x, SEXP y, SEXP n_, SEXP p_, SEXP q_);
 SEXP zxe_acc_new(void);
 SEXP zxe_acc_add(SEXP acc, SEXP x, SEXP narm);
 SEXP zxe_acc_merge(SEXP acc, SEXP other);

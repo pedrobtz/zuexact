@@ -1,5 +1,11 @@
 # zuexact (development version)
 
+## New features
+
+* `xsum_crossprod()` is an exact `crossprod()`: every cell is the
+  correctly rounded dot product of two columns, as `xsum_dot()` computes it
+  (#49).
+
 # zuexact 0.1.0
 
 First release.

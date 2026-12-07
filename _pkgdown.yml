@@ -15,6 +15,7 @@ reference:
   - title: Matrices and groups
     contents:
       - xsum_rowsums
+      - xsum_crossprod
   - title: Accumulators
     contents:
       - xsum_acc
