@@ -159,6 +159,8 @@ two minutes on pull requests, 30 minutes weekly on Sundays). `pkgdown.yaml`
 deploys with `force: false` so it does not overwrite the badge commit.
 `cran-checks.yaml` (daily) files CRAN's check results as an issue and, through
 `cran-accepted.yml`, closes out a release once CRAN publishes it.
+`assurance.yaml` holds `.agents/assurance.md` to the shared assurance
+standard; every gap in it is an issue labelled `assurance`.
 `cran-release.yaml` (`cran-release.yml`, pinned to a commit because it writes
 contents) runs when a commit changes `CRAN-SUBMISSION`: it tags the submitted
 commit with the bare version, creates the GitHub release from `NEWS.md` and
