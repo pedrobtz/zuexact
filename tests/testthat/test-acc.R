@@ -176,3 +176,81 @@ test_that("errors name the function the user called (bug hunt)", {
   cnd <- tryCatch(xsum_norm("a"), error = identity)
   expect_identical(conditionCall(cnd)[[1]], quote(xsum_norm))
 })
+
+test_that("an accumulator beyond its range is never read as finite (bug hunt)", {
+  # 46 doublings take the exact sum to about 2^1069, at the top of xsum's
+  # chunks. Where xsum can still hold it the value is the signed infinity
+  # (design §6); where it cannot, an internal error. Never 0 or a finite
+  # value of either sign, which is what these gave before.
+  read <- function(acc, n = NULL) {
+    tryCatch(
+      if (is.null(n)) xsum_value(acc) else xsum_mean_value(acc, n),
+      zuexact_internal_error = function(e) "internal"
+    )
+  }
+  for (start in c(2^1023, -.Machine$double.xmax, .Machine$double.xmax)) {
+    a <- xsum_acc(start)
+    for (i in 1:46) a <- xsum_merge(a, a)
+    for (case in list(list(a, sign(start)), list(xsum_negate(a), -sign(start)))) {
+      r <- read(case[[1]])
+      expect_true(identical(r, "internal") || identical(r, case[[2]] * Inf),
+        info = sprintf("%a: %s", start, format(r))
+      )
+    }
+    expect_identical(read(a, 2), "internal")
+  }
+})
+
+test_that("a payload xsum cannot produce is refused (#42)", {
+  bytes <- unclass(xsum_acc(c(1.5, 2^-40)))
+  set <- function(b, at, value) {
+    b[at] <- value
+    new_acc(b)
+  }
+  # Little-endian int64 bytes: 2^k for k < 63, or INT64_MIN.
+  pow2 <- function(k) {
+    b <- raw(8)
+    b[k %/% 8 + 1] <- as.raw(2^(k %% 8))
+    b
+  }
+  int64_min <- c(raw(7), as.raw(0x80))
+  # Header: undefined flag bits and the reserved byte.
+  expect_error(xsum_value(set(bytes, 7, as.raw(0x10))), class = "zuexact_accumulator_error")
+  expect_error(xsum_value(set(bytes, 8, as.raw(1))), class = "zuexact_accumulator_error")
+  # Payload: 67 chunks of 8 bytes from byte 9, then Inf, NaN, the counter.
+  chunk <- function(i) 9 + 8 * i + 0:7
+  expect_error(xsum_value(set(bytes, chunk(0), int64_min)), class = "zuexact_accumulator_error")
+  expect_error(xsum_value(set(bytes, chunk(66), pow2(62))), class = "zuexact_accumulator_error")
+  expect_error(xsum_merge(xsum_acc(), set(bytes, chunk(30), pow2(51))), class = "zuexact_accumulator_error")
+  inf_at <- 9 + 8 * 67 + 0:7
+  nan_at <- inf_at + 8
+  counter_at <- nan_at[8] + 1:4
+  expect_error(xsum_value(set(bytes, inf_at, writeBin(42, raw()))), class = "zuexact_accumulator_error")
+  expect_error(xsum_value(set(bytes, nan_at, writeBin(42, raw()))), class = "zuexact_accumulator_error")
+  for (bad in c(-1L, -.Machine$integer.max, 2048L, .Machine$integer.max)) {
+    expect_error(
+      xsum_add(set(bytes, counter_at, writeBin(bad, raw(), size = 4)), 1),
+      class = "zuexact_accumulator_error"
+    )
+  }
+  if (length(bytes) > counter_at[4]) {
+    pad <- (counter_at[4] + 1):length(bytes)
+    expect_error(xsum_value(set(bytes, pad[1], as.raw(1))), class = "zuexact_accumulator_error")
+  }
+  # Every accumulator zuexact makes is accepted, at the extremes too.
+  for (x in list(numeric(0), 1, c(Inf, -Inf), NA, NaN, -.Machine$double.xmax,
+                 rep(.Machine$double.xmax, 2047), rep(-(2 - 2^-52), 4096))) {
+    a <- xsum_acc(x)
+    expect_identical(xsum_value(xsum_merge(a, xsum_negate(a))), xsum_value(xsum_merge(a, xsum_negate(a))))
+    expect_identical(xsum_value(a), xsum(x))
+  }
+  b <- xsum_acc(2^1023)
+  for (i in 1:45) b <- xsum_merge(b, b) # 2^1068: in range, chunks as large as they get
+  expect_identical(xsum_value(xsum_merge(b, xsum_negate(b))), 0)
+})
+
+test_that("invalid accumulators are refused on the NULL and count shortcuts too", {
+  bad <- new_acc(raw(3))
+  expect_error(xsum_add(bad, NULL), class = "zuexact_accumulator_error")
+  expect_error(xsum_mean_value(bad, 2^33), class = "zuexact_accumulator_error")
+})

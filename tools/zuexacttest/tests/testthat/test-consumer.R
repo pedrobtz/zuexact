@@ -41,3 +41,15 @@ test_that("IEEE special values through the table", {
   expect_true(is.nan(ct_sum(c(Inf, -Inf))))
   expect_true(is.nan(ct_sum(c(1, NaN))))
 })
+
+test_that("a carry counter out of range is reset, not followed (zuexact #60)", {
+  bytes <- unclass(zuexact::xsum_acc(c(1e20, 0.5)))
+  counter_at <- 8 + 67 * 8 + 16 + 1:4 # after the header, chunks, Inf, NaN
+  x <- c(-1e20, 0.25, 2^-60)
+  for (bad in c(-1L, -2L, -.Machine$integer.max, 2048L, .Machine$integer.max)) {
+    b <- bytes
+    b[counter_at] <- writeBin(bad, raw(), size = 4)
+    expect_identical(ct_add_acc(b, x), zuexact::xsum(c(1e20, 0.5), x), info = bad)
+    expect_identical(ct_add_acc(b, x, one = TRUE), zuexact::xsum(c(1e20, 0.5), x), info = bad)
+  }
+})

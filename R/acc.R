@@ -63,7 +63,7 @@ xsum_add <- function(acc, x, na.rm = FALSE) {
   check_acc(acc, "acc")
   check_flag(na.rm, "na.rm")
   if (is.null(x)) {
-    return(acc)
+    x <- double() # still validates the accumulator's bytes
   }
   check_real(x, "x")
   bytes <- acc_status(.Call(zxe_acc_add, unclass(acc), x, na.rm))
@@ -106,10 +106,10 @@ xsum_mean_value <- function(acc, n) {
       "zuexact_invalid_argument"
     )
   }
+  # The bytes are validated before any shortcut on n.
+  value <- acc_status(.Call(zxe_acc_value, unclass(acc), -1))
   if (n == 0) {
-    # No terms: NaN, unless the accumulator holds NA or NaN (design §6);
-    # its bytes are validated either way.
-    value <- acc_status(.Call(zxe_acc_value, unclass(acc), -1))
+    # No terms: NaN, unless the accumulator holds NA or NaN (design §6).
     return(if (is.na(value)) value else NaN)
   }
   if (n > 2^32 - 1) {

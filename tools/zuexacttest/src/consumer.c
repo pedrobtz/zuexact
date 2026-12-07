@@ -75,6 +75,24 @@ static SEXP ct_round_acc_c(SEXP acc) {
   return Rf_ScalarReal(z->round(copy));
 }
 
+/* Add x to the accumulator in an xsum_acc's bytes, with addv() (or add1()
+   one by one), and round. The bytes are not checked here: this is how the
+   table meets memory it did not make (zuexact #60). */
+static SEXP ct_add_acc_c(SEXP acc, SEXP x, SEXP one_) {
+  const zuexact_api *z = api();
+  if (TYPEOF(acc) != RAWSXP || (size_t) XLENGTH(acc) != 8 + z->acc_size) {
+    Rf_error("not an xsum_acc of this build");
+  }
+  double copy[ACC_DOUBLES];
+  memcpy(copy, RAW(acc) + 8, z->acc_size);
+  if (Rf_asLogical(one_) == TRUE) {
+    for (R_xlen_t i = 0; i < XLENGTH(x); i++) z->add1(copy, REAL(x)[i]);
+  } else {
+    z->addv(copy, REAL(x), XLENGTH(x));
+  }
+  return Rf_ScalarReal(z->round(copy));
+}
+
 /* Sum x in `parts` interleaved slices, one accumulator each, then merge:
    the order-independence a parallel consumer relies on. */
 static SEXP ct_sum_parts_c(SEXP x, SEXP parts_) {
@@ -96,6 +114,7 @@ static const R_CallMethodDef methods[] = {
   {"ct_mean_c", (DL_FUNC) &ct_mean_c, 1},
   {"ct_round_acc_c", (DL_FUNC) &ct_round_acc_c, 1},
   {"ct_sum_parts_c", (DL_FUNC) &ct_sum_parts_c, 2},
+  {"ct_add_acc_c", (DL_FUNC) &ct_add_acc_c, 3},
   {NULL, NULL, 0}
 };
 

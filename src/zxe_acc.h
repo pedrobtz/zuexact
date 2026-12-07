@@ -35,7 +35,7 @@ static inline void zxe_acc_add1(zxe_acc *a, double x) {
 }
 
 static inline double zxe_acc_round(zxe_acc *a) {
-  return a->large ? xsum_large_round(a->lacc) : xsum_small_round(&a->sacc);
+  return a->large ? zxe_large_round(a->lacc) : zxe_small_round(&a->sacc);
 }
 
 /* The exactly rounded quotient of the exact sum by n (n >= 1). */
@@ -55,14 +55,15 @@ static inline unsigned char zxe_flag_of(double d) {
   return 0;
 }
 
-/* r is xsum's rounded value; *internal is set if xsum holds a NaN that no
-   flag explains (accumulator overflow). */
+/* r is xsum's rounded value; *internal is set if xsum holds the NaN of an
+   accumulator that overflowed its range. Any other NaN that no flag
+   explains (one a C-table consumer added) is a NaN. */
 static inline double zxe_apply_flags(unsigned char f, double r, int *internal) {
   if (f & ZXE_F_NA) return NA_REAL;
   if (f & ZXE_F_NAN) return R_NaN;
   if ((f & ZXE_F_PINF) && (f & ZXE_F_NINF)) return R_NaN;
   if (ISNAN(r)) {
-    *internal = 1;
+    if (zxe_is_overflow_nan(r)) *internal = 1;
     return R_NaN;
   }
   return r;

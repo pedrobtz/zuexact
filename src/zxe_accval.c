@@ -21,6 +21,7 @@
 #include "zxe_acc.h"
 #include <string.h>
 #include <limits.h>
+#include <stddef.h>
 
 #define ZXE_ACC_HEADER 8
 #define ZXE_ACC_VERSION 1
@@ -38,8 +39,24 @@ typedef struct {
   xsum_small_accumulator sacc;
 } acc_value;
 
+/* The largest chunk magnitude accepted. Every accumulator xsum makes stays
+   below 2^44: a propagated chunk is below 2^33, and each of at most
+   XSUM_SMALL_CARRY_TERMS adds before the next propagation adds less than
+   2^33. 2^50 leaves room and keeps carry propagation far from int64
+   overflow, which is undefined behaviour in xsum (design §4, #42). */
+#define ZXE_CHUNK_MAX ((xsum_schunk) 1 << 50)
+
+/* An Inf or NaN field is 0 or the bits of an infinity or a NaN. */
+static int special_ok(xsum_int bits) {
+  return bits == 0 ||
+    ((bits >> XSUM_MANTISSA_BITS) & XSUM_EXP_MASK) == XSUM_EXP_MASK;
+}
+
 /* Returns NULL if acc is valid, else a reason (signalled by the R side as
-   zuexact_accumulator_error). */
+   zuexact_accumulator_error). The payload is checked as well as the header:
+   accumulator bytes may come from readRDS(), a worker or a hand edit, and
+   are untrusted (design §4, #42). Only what xsum itself can produce is
+   accepted. */
 static const char *read_acc(SEXP acc, acc_value *v) {
   if (TYPEOF(acc) != RAWSXP || XLENGTH(acc) != ZXE_ACC_BYTES) {
     return "not an accumulator of this build's size";
@@ -48,9 +65,28 @@ static const char *read_acc(SEXP acc, acc_value *v) {
   if (memcmp(b, "ZXAC", 4) != 0) return "bad magic";
   if (b[4] != ZXE_ACC_VERSION) return "unknown layout version";
   if (b[5] != host_order()) return "made on a machine of the other byte order";
+  if (b[6] & ~(F_NA | F_NAN | F_PINF | F_NINF)) return "unknown flag bits";
+  if (b[7] != 0) return "reserved header byte is not zero";
   memset(v, 0, sizeof *v);
   v->flags = b[6];
   memcpy(&v->sacc, b + ZXE_ACC_HEADER, sizeof v->sacc);
+  /* Struct padding after the counter: zero in every accumulator written. */
+  size_t used = offsetof(xsum_small_accumulator, adds_until_propagate) +
+    sizeof v->sacc.adds_until_propagate;
+  for (size_t i = used; i < sizeof v->sacc; i++) {
+    if (b[ZXE_ACC_HEADER + i] != 0) return "padding is not zero";
+  }
+  for (int i = 0; i < XSUM_SCHUNKS; i++) {
+    xsum_schunk c = v->sacc.chunk[i];
+    if (c > ZXE_CHUNK_MAX || c < -ZXE_CHUNK_MAX) return "a chunk is out of range";
+  }
+  if (!special_ok(v->sacc.Inf) || !special_ok(v->sacc.NaN)) {
+    return "an Inf or NaN field is not an infinity or a NaN";
+  }
+  if (v->sacc.adds_until_propagate < 0 ||
+      v->sacc.adds_until_propagate > XSUM_SMALL_CARRY_TERMS) {
+    return "the carry counter is out of range";
+  }
   return NULL;
 }
 
@@ -152,10 +188,12 @@ static double value_of(acc_value *v, double n, int *internal) {
   if (f & F_NA) return NA_REAL;
   if (f & F_NAN) return R_NaN;
   if ((f & F_PINF) && (f & F_NINF)) return R_NaN;
-  double r = n < 0 ? xsum_small_round(&v->sacc)
+  double r = n < 0 ? zxe_small_round(&v->sacc)
                    : xsum_small_div_unsigned(&v->sacc, (unsigned) n);
   if (ISNAN(r)) {
-    *internal = 1;
+    /* The overflow NaN of zxe_small_round(); any other NaN that no flag
+       explains came from a C-table consumer's NaN, and is a NaN. */
+    if (zxe_is_overflow_nan(r)) *internal = 1;
     return R_NaN;
   }
   return r;

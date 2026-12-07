@@ -22,6 +22,7 @@
 
 #define ZXE_SPLITTER 134217729.0          /* 2^27 + 1 */
 #define ZXE_SPLIT_MAX 0x1p995             /* above this, C*a may overflow */
+#define ZXE_PROD_MAX 0x1p1000             /* above this, ah*bh may overflow */
 
 static inline void zxe_split(double a, double *hi, double *lo) {
   double t = ZXE_SPLITTER * a;
@@ -49,6 +50,13 @@ static inline void zxe_two_prod(double a, double b, double *p, double *e) {
     scale = 0x1p53;
   } else if (fabs(b) > ZXE_SPLIT_MAX) {
     b *= 0x1p-53;
+    scale = 0x1p53;
+  } else if (fabs(pp) > ZXE_PROD_MAX) {
+    /* The halves' product ah * bh can round past 2^1024 although pp is
+       finite (bug hunt 2026-12-07: x = 0x1.fffffffffffffp+511 squared gave
+       Inf). Scale the larger operand; the scaled product stays above
+       2^947, far from underflow. */
+    if (fabs(a) >= fabs(b)) a *= 0x1p-53; else b *= 0x1p-53;
     scale = 0x1p53;
   }
   double q = a * b;   /* == pp / scale */

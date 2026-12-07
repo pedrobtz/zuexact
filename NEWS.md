@@ -26,6 +26,27 @@
 * Errors name the function that was called, and `xsum_by()` refuses a
   group that is not atomic with `zuexact_invalid_argument` (#57).
 
+* An accumulator merged past the top of its range (for example, merged
+  with itself 46 times) read as 0 or as a finite value of the wrong sign.
+  It now reads as the signed infinity, or signals `zuexact_internal_error`
+  where xsum cannot tell (#58).
+
+* `xsum_dot()`, `xsum_sqnorm()`, `xsum_norm()` and `xsum_crossprod()` gave
+  `Inf` or `NaN` for some finite products just below the largest double,
+  such as `0x1.fffffffffffffp+511` squared, where TwoProduct is computed
+  without a hardware `fma()` (x86-64 builds by default) (#59).
+
+* Accumulator bytes are checked in full: undefined flag bits, a non-zero
+  reserved byte or padding, chunks out of range, `Inf` or `NaN` fields
+  that are neither, and a carry counter out of range now signal
+  `zuexact_accumulator_error`. Some of these were undefined behaviour in
+  xsum, and in the C table a negative counter read outside the caller's
+  vector (#42, #60). An unflagged NaN from the C table reads as `NaN`,
+  not as an internal error (#61).
+
+* `xsum_add(acc, NULL)` and `xsum_mean_value()` check the accumulator
+  before any shortcut (#56).
+
 * The documentation of `xsum_dot()` states its underflow limit correctly:
   a product too small to keep can still decide the rounding of a
   normal-range result (#53).

@@ -235,7 +235,16 @@ rescan for R's special values (§6): NA vs NaN vs Inf; decide the result
   pointers.
 - **The R accumulator is a value.** `xsum_acc` objects are classed raw
   vectors holding one small accumulator behind an 8-byte header (magic,
-  layout version, endianness). `xsum_add(acc, x)` copies 560 bytes and
+  layout version, endianness, R's special-value flags, a reserved zero).
+  The bytes are untrusted input (they may come from `readRDS()`, a worker
+  or a hand edit), so every read checks the payload as well as the header
+  and accepts only what xsum itself produces (0.2.0, #42): flag bits 0 to
+  3 only, the reserved byte and the struct padding zero, every chunk
+  within ±2^50 (xsum keeps them below 2^44, and beyond about 2^62 its
+  carry propagation overflows `int64`, which is undefined behaviour), the
+  `Inf` and `NaN` fields 0 or an infinity or NaN, and the carry counter in
+  `[0, XSUM_SMALL_CARRY_TERMS]`. Anything else is a
+  `zuexact_accumulator_error`. `xsum_add(acc, x)` copies 560 bytes and
   returns the new value; a long `x` is summed into a stack-allocated large
   accumulator, converted with `xsum_large_to_small_accumulator()` and
   merged (Xsum.jl's pattern). Values serialise, so an accumulator built
@@ -329,6 +338,18 @@ accumulator fed 2^45 ≈ 3.5 × 10^13 terms could. `xsum_value()` recognises
 the all-ones payload and signals `zuexact_internal_error` rather than
 returning a NaN that looks like data.
 
+Merging an accumulator with itself doubles it, so 46 merges reach the same
+place with no long stream (bug hunt 2026-12-07). xsum's rounding tests its
+NaN field *before* it propagates carries, and propagation is where it
+detects the overflow, so `xsum_small_round()` then rounded the truncated
+chunks to 0 or a finite value of the wrong sign. Every zuexact read goes
+through `zxe_small_round()`/`zxe_large_round()` (`src/zxe.h`), which read
+the NaN field again after rounding. A NaN that no R flag explains and that
+is not the all-ones payload (one a C-table consumer added) reads as `NaN`.
+xsum's range is not symmetric at the very top, so the negation of an
+overflowed accumulator may still be representable; it then reads as the
+signed infinity, as §6 says for any out-of-range sum.
+
 ## 7. The C table
 
 ```c
@@ -374,7 +395,13 @@ static inline const zuexact_api *zuexact_api_get(void);  /* in the header */
   `NA` from other NaNs and has no `na.rm`. The R functions apply R's rules
   on top; a consumer that needs them tracks `NA` itself.
 - The bytes after an `xsum_acc` header are exactly the memory this table
-  operates on, so a consumer can hand an accumulator to R and back.
+  operates on, so a consumer can hand an accumulator to R and back. To
+  hand one to R, prefix the header of §4 with flags 0 (or the R flags it
+  tracked); R then validates the payload. The table itself does not
+  validate memory it is given, but `add1` and `addv` reset a carry counter
+  outside xsum's range before adding, since a negative one made
+  `xsum_small_addv()` read before the caller's vector (bug hunt
+  2026-12-07).
 - `tools/zuexacttest` is a consumer package; the `consumer.yaml` workflow
   installs zuexact and it on Linux, macOS and Windows, R CMD checks it and
   runs its tests.

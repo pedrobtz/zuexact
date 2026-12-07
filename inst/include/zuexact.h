@@ -22,6 +22,13 @@
    R's rules on top (design §6); a consumer that needs them must track NA
    itself.
 
+   An accumulator's bytes are also the 560 bytes after the 8-byte header of
+   an R xsum_acc ("ZXAC", layout version 1, byte order 1 for little-endian,
+   flags: 1 NA, 2 NaN, 4 +Inf, 8 -Inf seen, then a zero byte), so one can
+   be handed to R and back. R checks the bytes it is given; this table
+   does not, beyond resetting an out-of-range carry counter in add1() and
+   addv().
+
    Versioning: members are only ever appended to zuexact_api, and
    struct_size says how many the provider has. Any other change gets a new
    name (zuexact_api_v2). */

@@ -132,7 +132,7 @@ SEXP zxe_cumsum(SEXP x) {
       po[i] = R_NaN;
     } else {
       xsum_small_add1(&sacc, v);
-      po[i] = xsum_small_round(&sacc);
+      po[i] = zxe_small_round(&sacc);
     }
   }
   UNPROTECT(1);

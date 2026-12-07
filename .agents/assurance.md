@@ -60,7 +60,9 @@ One row per boundary the package crosses. An oracle knows the answer:
 | Special values (design §6) | the §6 table as test vectors, per element, per prefix and per cell | tests/testthat/test-xsum.R, tests/testthat/test-acc.R, tests/testthat/test-matrix.R |
 | Results across platforms | recorded bit patterns (`fixtures/bits.txt`) compared on every CI leg | tests/testthat/test-bits.R |
 | Accumulator bytes, decoding the header | magic, version, byte order and length each rejected with `zuexact_accumulator_error` | tests/testthat/test-acc.R |
-| Accumulator bytes, decoding the payload | gap #42 | gap #42 |
+| Accumulator bytes, decoding the payload | the validity rule of design §4, straddled field by field (flags, reserved byte, padding, each chunk bound, Inf/NaN fields, carry counter), and every accumulator zuexact makes accepted, extremes included | tests/testthat/test-acc.R |
+| Accumulator bytes, fuzzed | gap #63 | gap #63 |
+| Accumulator beyond xsum's range | never read as finite: signed infinity or `zuexact_internal_error`, through value, negate and mean | tests/testthat/test-acc.R |
 | Accumulator bytes, encoding | round trip through `serialize()`; accumulators built on parallel workers merged on the caller equal `xsum()` | tests/testthat/test-acc.R |
 | C table `zuexact_api_v1` | the bytes the other side received: a consumer package's results equal zuexact's R functions, and it rounds an `xsum_acc`'s bytes | tools/zuexacttest (consumer.yaml) |
 <!-- markdownlint-enable MD013 -->
