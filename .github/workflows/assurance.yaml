@@ -1,0 +1,16 @@
+# Holds .agents/assurance.md to the portfolio standard (the shared
+# assurance.md rules): every `done` backed by a workflow, every gap an issue.
+# It also reports package-own jobs that a documentation-only pull request
+# would start without saying why.
+on:
+  pull_request:
+  workflow_dispatch:
+
+name: assurance
+
+permissions:
+  contents: read
+
+jobs:
+  assurance:
+    uses: pedrobtz/r-actions/.github/workflows/assurance.yml@v1
