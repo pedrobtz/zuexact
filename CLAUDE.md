@@ -157,6 +157,13 @@ benchmark on three OSes, outside R), `consumer.yaml` (the C table from
 `tools/zuexacttest`) and `fuzz.yaml` (libFuzzer on `tools/fuzz/fuzz_xsum.c`:
 two minutes on pull requests, 30 minutes weekly on Sundays). `pkgdown.yaml`
 deploys with `force: false` so it does not overwrite the badge commit.
+`cran-checks.yaml` (daily) files CRAN's check results as an issue and, through
+`cran-accepted.yml`, closes out a release once CRAN publishes it.
+`cran-release.yaml` (`cran-release.yml`, pinned to a commit because it writes
+contents) runs when a commit changes `CRAN-SUBMISSION`: it tags the submitted
+commit with the bare version, creates the GitHub release from `NEWS.md` and
+opens the `.9000` bump pull request. `CRAN-SUBMISSION` is committed, so it
+lives in `.Rbuildignore`, never `.gitignore`.
 
 **Deviation from the shared `ci.md` rules:** `R-CMD-check.yaml` and
 `native-checks.yaml` choose the profile themselves rather than passing
