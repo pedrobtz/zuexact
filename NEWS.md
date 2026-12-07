@@ -1,5 +1,15 @@
 # zuexact (development version)
 
+## Breaking changes
+
+* Matrices and data-frame columns pass the same class rule as vectors
+  (#51, #71). In 0.1.0 any double, integer or logical matrix was summed,
+  and any such column but a factor. Now a class other than `AsIs`,
+  `difftime`, `table`, `ts`, `mts`, `matrix` or `array` signals
+  `zuexact_invalid_argument`: unclass `haven_labelled`, `units` or `zoo`
+  data first (`unclass()`, `as.numeric()` or `zoo::coredata()`). A data
+  frame with a matrix column is refused too.
+
 ## New features
 
 * `xsum_crossprod()` is an exact `crossprod()`: every cell is the
@@ -13,8 +23,8 @@
   as the result of `tapply()` (#52).
 
 * One rule decides what counts as numeric, for vectors, matrices and
-  data-frame columns alike: unclassed, or classed only `AsIs`, `difftime` or
-  `table`. Classed data whose bits are not its value (`integer64`, a factor
+  data-frame columns alike: unclassed, or classed only `AsIs`, `difftime`,
+  `table`, `ts`, `mts`, `matrix` or `array`. Classed data whose bits are not its value (`integer64`, a factor
   or `Date` matrix, `I()` around either) is now refused with
   `zuexact_invalid_argument` instead of summed as bits (#51).
 
@@ -29,7 +39,7 @@
 * An accumulator merged past the top of its range (for example, merged
   with itself 46 times) read as 0 or as a finite value of the wrong sign.
   It now reads as the signed infinity, or signals `zuexact_internal_error`
-  where xsum cannot tell (#58).
+  where xsum cannot tell (#58, #70).
 
 * `xsum_dot()`, `xsum_sqnorm()`, `xsum_norm()` and `xsum_crossprod()` gave
   `Inf` or `NaN` for some finite products just below the largest double,
@@ -41,7 +51,7 @@
   that are neither, and a carry counter out of range now signal
   `zuexact_accumulator_error`. Some of these were undefined behaviour in
   xsum, and in the C table a negative counter read outside the caller's
-  vector (#42, #60). An unflagged NaN from the C table reads as `NaN`,
+  vector (#42, #60, #68, #72). An unflagged NaN from the C table reads as `NaN`,
   not as an internal error (#61).
 
 * `xsum_add(acc, NULL)` and `xsum_mean_value()` check the accumulator

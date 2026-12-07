@@ -18,8 +18,9 @@ logical columns. For \code{xsum_by()}, also a vector.}
 
 \item{na.rm}{Remove \code{NA} and \code{NaN} values before summing?}
 
-\item{group}{A vector with one value per row of \code{x} (per element, for a
-vector). \code{NA} is a group of its own, sorted last, as in \code{\link[=rowsum]{rowsum()}}.}
+\item{group}{An atomic vector with one value per row of \code{x} (per element,
+for a vector). Groups are sorted, a factor by its levels, and \code{NA} is a
+group of its own, sorted last, as in \code{\link[=rowsum]{rowsum()}}.}
 }
 \value{
 \code{xsum_rowsums()} and \code{xsum_colsums()} return a double vector named

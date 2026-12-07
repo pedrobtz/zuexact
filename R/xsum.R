@@ -57,7 +57,8 @@ xsum <- function(..., na.rm = FALSE) {
     zuexact_abort(
       sprintf(
         "Argument %d must be a numeric, logical or complex vector, not %s.",
-        bad, class(args[[bad]])[[1]]
+        bad,
+        class(args[[bad]])[[1]]
       ),
       "zuexact_invalid_argument"
     )

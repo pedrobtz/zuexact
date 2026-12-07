@@ -123,9 +123,9 @@ xsum_crossprod <- function(x, y = NULL) {
 # A vector becomes one column, as in crossprod(); matrices and data frames
 # are checked as in xsum_rowsums().
 as_cross_matrix <- function(x, arg, call = sys.call(-1)) {
-  if (is.null(dim(x)) && !is.data.frame(x)) {
+  if (length(dim(x)) <= 1L && !is.data.frame(x)) {
     check_real(x, arg, call = call)
-    return(matrix(x, ncol = 1L))
+    return(matrix(x, ncol = 1L, dimnames = NULL))
   }
   as_sum_matrix(x, arg, call = call)
 }

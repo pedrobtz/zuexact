@@ -23,10 +23,10 @@ platform-dependent.
 }
 \details{
 Special values follow the table in \code{\link[=xsum]{xsum()}}. The mean of no values is
-\code{NaN}, as in base R. A mean of zeros is \code{0}; a negative mean too small
+\code{NaN}, as in base R. A mean of zeros is \code{0}. A negative mean too small
 for any double (below about 2.5e-324 in magnitude) rounds to \code{-0}, as
-IEEE rounding of a negative number does. xsum divides by a 32-bit count, so a mean over more
-than 2^32 - 1 terms signals a \code{zuexact_count_error}.
+IEEE rounding of a negative number does. xsum divides by a 32-bit count,
+so a mean over more than 2^32 - 1 terms signals a \code{zuexact_count_error}.
 }
 \examples{
 # Base mean() is accurate to three digits here (Neal, 2015).

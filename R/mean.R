@@ -7,10 +7,10 @@
 #' platform-dependent.
 #'
 #' Special values follow the table in [xsum()]. The mean of no values is
-#' `NaN`, as in base R. A mean of zeros is `0`; a negative mean too small
+#' `NaN`, as in base R. A mean of zeros is `0`. A negative mean too small
 #' for any double (below about 2.5e-324 in magnitude) rounds to `-0`, as
-#' IEEE rounding of a negative number does. xsum divides by a 32-bit count, so a mean over more
-#' than 2^32 - 1 terms signals a `zuexact_count_error`.
+#' IEEE rounding of a negative number does. xsum divides by a 32-bit count,
+#' so a mean over more than 2^32 - 1 terms signals a `zuexact_count_error`.
 #'
 #' @param x A numeric, integer, logical or complex vector.
 #' @inheritParams xsum

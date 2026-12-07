@@ -175,6 +175,19 @@ test_that("one class rule on every entry point (bug hunt 2026-12-07)", {
     expect_error(f(I(Sys.Date())), class = "zuexact_invalid_argument")
     expect_error(f(factor(1:2)), class = "zuexact_invalid_argument")
   }
+  # The siblings that take a second argument, or pass x to another path.
+  bad <- list(I(int64), int64, Sys.Date(), factor(1:2))
+  for (b in bad) {
+    expect_error(xsum_dot(b, 1), class = "zuexact_invalid_argument")
+    expect_error(xsum_dot(1, b), class = "zuexact_invalid_argument")
+    expect_error(xsum_norm(b), class = "zuexact_invalid_argument")
+    expect_error(xsum_weighted_mean(b, 1), class = "zuexact_invalid_argument")
+    expect_error(xsum_weighted_mean(1, b), class = "zuexact_invalid_argument")
+    expect_error(xsum_add(xsum_acc(), b), class = "zuexact_invalid_argument")
+    expect_error(xsum_by(b, 1), class = "zuexact_invalid_argument")
+    expect_error(xsum_crossprod(b), class = "zuexact_invalid_argument")
+    expect_error(xsum_crossprod(1, b), class = "zuexact_invalid_argument")
+  }
   # AsIs, difftime and table are numbers, wherever they are passed.
   expect_identical(xsum(I(TRUE)), xsum_value(xsum_acc(I(TRUE))))
   expect_identical(xsum(I(1i)), 1i)

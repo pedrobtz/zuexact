@@ -26,7 +26,9 @@ check_status <- function(value, call = sys.call(-1)) {
   }
   zuexact_abort(
     paste0(
-      "The superaccumulator overflowed (", status, "). This needs more than ",
+      "The superaccumulator overflowed (",
+      status,
+      "). This needs more than ",
       "2^45 additions to one accumulator; please report it."
     ),
     "zuexact_internal_error",
@@ -39,8 +41,13 @@ check_status <- function(value, call = sys.call(-1)) {
 # units) and table (counts). Any other class (factor, Date, integer64) may
 # hold bits that are not its value, so it is refused.
 is_number <- function(x, types = c("double", "integer", "logical")) {
-  typeof(x) %in% types &&
-    (!is.object(x) || all(class(x) %in% c("AsIs", "difftime", "table")))
+  typeof(x) %in%
+    types &&
+    (!is.object(x) ||
+      all(
+        class(x) %in%
+          c("AsIs", "difftime", "table", "ts", "mts", "matrix", "array")
+      ))
 }
 
 # A single real vector: double, integer or logical.
@@ -49,7 +56,8 @@ check_real <- function(x, arg, call = sys.call(-1)) {
     zuexact_abort(
       sprintf(
         "`%s` must be a numeric or logical vector, not %s.",
-        arg, class(x)[[1]]
+        arg,
+        class(x)[[1]]
       ),
       "zuexact_invalid_argument",
       call = call
@@ -62,7 +70,10 @@ check_same_length <- function(x, y, xarg, yarg, call = sys.call(-1)) {
     zuexact_abort(
       sprintf(
         "`%s` and `%s` must have the same length, not %d and %d.",
-        xarg, yarg, length(x), length(y)
+        xarg,
+        yarg,
+        length(x),
+        length(y)
       ),
       "zuexact_invalid_argument",
       call = call
