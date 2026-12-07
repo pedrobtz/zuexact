@@ -16,5 +16,11 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/alloc-failure.yml@v1
     with:
       run: Rscript tools/alloc-exercise.R
-      expect-pattern: "cannot allocate|memory exhausted"
-      max-allocations: 300
+      # The floor includes loading the package: sweeping from bare R's floor
+      # spent the window inside library() and bash (first run, 2026-12-07).
+      baseline-run: Rscript -e 'library(zuexact)'
+      expect-pattern: "cannot allocate|memory exhausted|Out of memory"
+      # Base R's own crashes on a failed allocation (r-actions docs); a crash
+      # under .Call() into zuexact never has these as its top frame.
+      ignore-crash-pattern: "^ 1: (grepl?|sub|gsub|strsplit|gzfile)\\("
+      max-allocations: 600
