@@ -107,8 +107,13 @@ SEXP zxe_crossprod(SEXP x, SEXP y, SEXP n_, SEXP p_, SEXP q_) {
   SEXP out = PROTECT(Rf_allocMatrix(REALSXP, (int) p, (int) q));
   double *po = REAL(out);
   for (R_xlen_t j = 0; j < q; j++) {
+    R_CheckUserInterrupt();
     for (R_xlen_t i = 0; i < (sym ? j + 1 : p); i++) {
+      /* Each cell's large accumulator is released after it (#69), as in
+         zxe_colsums() and zxe_by(). */
+      const void *vmax = vmaxget();
       double v = dot_value(px + i * n, py + j * n, n);
+      vmaxset(vmax);
       po[i + j * p] = v;
       if (sym) po[j + i * p] = v;
     }

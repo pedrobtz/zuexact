@@ -2,6 +2,7 @@
 # product of two columns.
 
 test_that("every cell equals the gmp rational oracle", {
+  skip_if_not_installed("gmp")
   withr::local_seed(41)
   x <- random_matrix(30, 4)
   y <- random_matrix(30, 3)
@@ -23,6 +24,7 @@ test_that("every cell equals xsum_dot() of the two columns", {
 })
 
 test_that("exact where crossprod() is not", {
+  skip_if_not_installed("gmp")
   x <- cbind(c(1e8 + 1, 1), c(1, 1))
   y <- cbind(c(1e8 - 1, -1e16), c(1e20, -1e20))
   out <- xsum_crossprod(x, y)
@@ -113,4 +115,23 @@ test_that("invalid arguments signal zuexact_invalid_argument", {
     class = "zuexact_invalid_argument"
   )
   expect_error(xsum_crossprod(list(1, 2)), class = "zuexact_invalid_argument")
+})
+
+test_that("a 1-d array is one column, as in crossprod() (#76)", {
+  a <- array(c(1, 2, 3), 3)
+  expect_identical(xsum_crossprod(a), crossprod(a))
+  tp <- tapply(c(1, 2, 3, 4), c("a", "b", "c", "a"), sum)
+  expect_identical(xsum_crossprod(tp), crossprod(tp))
+})
+
+test_that("memory does not grow with the number of cells (#69)", {
+  skip_on_cran()
+  withr::local_seed(44)
+  x <- random_matrix(200, 100) # 5,050 cells on the large accumulator
+  gc(reset = TRUE)
+  s <- xsum_crossprod(x)
+  used <- sum(gc()[, "max used"] * c(56, 8)) / 2^20
+  # One large accumulator per cell retained would be about 200 MB.
+  expect_lt(used, 120)
+  expect_identical(s[3, 7], xsum_dot(x[, 3], x[, 7]))
 })

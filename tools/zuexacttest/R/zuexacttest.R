@@ -9,3 +9,6 @@ ct_sum_parts <- function(x, parts) .Call(ct_sum_parts_c, as.double(x), as.intege
 ct_add_acc <- function(acc, x, one = FALSE) {
   .Call(ct_add_acc_c, unclass(acc), as.double(x), one)
 }
+ct_acc_bytes <- function(x, one = TRUE) {
+  structure(.Call(ct_acc_bytes_c, as.double(x), one), class = "xsum_acc")
+}

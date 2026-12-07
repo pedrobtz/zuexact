@@ -99,15 +99,14 @@ xsum_value <- function(acc) {
 #' @export
 xsum_mean_value <- function(acc, n) {
   check_acc(acc, "acc")
-  if (!is.numeric(n) || length(n) != 1L || is.na(n) || n < 0 ||
-    n != trunc(n)) {
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || n < 0 || n != trunc(n)) {
     zuexact_abort(
       "`n` must be a single non-negative whole number.",
       "zuexact_invalid_argument"
     )
   }
   # The bytes are validated before any shortcut on n.
-  value <- acc_status(.Call(zxe_acc_value, unclass(acc), -1))
+  value <- check_status(acc_status(.Call(zxe_acc_value, unclass(acc), -1)))
   if (n == 0) {
     # No terms: NaN, unless the accumulator holds NA or NaN (design §6).
     return(if (is.na(value)) value else NaN)

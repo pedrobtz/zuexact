@@ -39,12 +39,19 @@ typedef struct {
   xsum_small_accumulator sacc;
 } acc_value;
 
-/* The largest chunk magnitude accepted. Every accumulator xsum makes stays
-   below 2^44: a propagated chunk is below 2^33, and each of at most
-   XSUM_SMALL_CARRY_TERMS adds before the next propagation adds less than
-   2^33. 2^50 leaves room and keeps carry propagation far from int64
-   overflow, which is undefined behaviour in xsum (design §4, #42). */
-#define ZXE_CHUNK_MAX ((xsum_schunk) 1 << 50)
+/* The largest chunk magnitude xsum can hold after k adds since its last
+   carry propagation (k = XSUM_SMALL_CARRY_TERMS - adds_until_propagate). A
+   propagated chunk is below 2^32 (two merged ones below 2^33), and each add
+   puts less than 2^32 into one chunk and less than 2^52 into the next
+   (mantissa >> (32 - low_exp) in xsum_add1_no_carry()). So 2^33 +
+   k (2^52 + 2^32) bounds every chunk xsum makes, and it is below 2^63 for
+   every k up to 2047: the remaining adds cannot overflow int64, which is
+   undefined behaviour in xsum (design §4, #42, #68). */
+static xsum_schunk chunk_max(int adds_until_propagate) {
+  xsum_schunk k = XSUM_SMALL_CARRY_TERMS - adds_until_propagate;
+  return ((xsum_schunk) 1 << 33) +
+    k * (((xsum_schunk) 1 << 52) + ((xsum_schunk) 1 << 32));
+}
 
 /* An Inf or NaN field is 0 or the bits of an infinity or a NaN. */
 static int special_ok(xsum_int bits) {
@@ -76,16 +83,25 @@ static const char *read_acc(SEXP acc, acc_value *v) {
   for (size_t i = used; i < sizeof v->sacc; i++) {
     if (b[ZXE_ACC_HEADER + i] != 0) return "padding is not zero";
   }
+  if (v->sacc.adds_until_propagate < 0 ||
+      v->sacc.adds_until_propagate > XSUM_SMALL_CARRY_TERMS) {
+    return "the carry counter is out of range";
+  }
+  xsum_schunk cmax = chunk_max(v->sacc.adds_until_propagate);
   for (int i = 0; i < XSUM_SCHUNKS; i++) {
     xsum_schunk c = v->sacc.chunk[i];
-    if (c > ZXE_CHUNK_MAX || c < -ZXE_CHUNK_MAX) return "a chunk is out of range";
+    if (c > cmax || c < -cmax) return "a chunk is out of range";
   }
   if (!special_ok(v->sacc.Inf) || !special_ok(v->sacc.NaN)) {
     return "an Inf or NaN field is not an infinity or a NaN";
   }
-  if (v->sacc.adds_until_propagate < 0 ||
-      v->sacc.adds_until_propagate > XSUM_SMALL_CARRY_TERMS) {
-    return "the carry counter is out of range";
+  /* An infinity flag is set only with xsum's Inf field, or its NaN field:
+     +Inf and -Inf together make a NaN in Inf, which a merge moves to NaN
+     (#72). R's NA flag can stand alone: integer NA is flagged without
+     adding a NaN. */
+  if ((v->flags & (F_PINF | F_NINF)) && v->sacc.Inf == 0 &&
+      v->sacc.NaN == 0) {
+    return "an infinity flag without an infinity";
   }
   return NULL;
 }

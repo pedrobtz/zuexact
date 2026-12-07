@@ -53,3 +53,35 @@ test_that("a carry counter out of range is reset, not followed (zuexact #60)", {
     expect_identical(ct_add_acc(b, x, one = TRUE), zuexact::xsum(c(1e20, 0.5), x), info = bad)
   }
 })
+
+test_that("an accumulator built in C is a valid xsum_acc in R (zuexact #68)", {
+  near_two <- 2 - 2^-52
+  cases <- list(1, c(1e20, 1, -1e20), rep(near_two, 2046), rep(near_two, 2047),
+                rep(-near_two, 2048), c(2^1023, 2^1023, -2^1023), NaN)
+  for (x in cases) {
+    for (one in c(TRUE, FALSE)) {
+      acc <- ct_acc_bytes(x, one)
+      expect_identical(zuexact::xsum_value(acc), zuexact::xsum(x), info = length(x))
+      # And back through R's own operations.
+      merged <- zuexact::xsum_merge(acc, zuexact::xsum_acc(1))
+      expect_identical(zuexact::xsum_value(merged), zuexact::xsum(c(x, 1)))
+    }
+  }
+})
+
+test_that("the table rounds an accumulator past its range as zuexact does (zuexact #58)", {
+  doubled <- function(m) {
+    a <- zuexact::xsum_acc(2^1023)
+    for (i in seq_len(m)) a <- zuexact::xsum_merge(a, a)
+    a
+  }
+  expect_identical(ct_round_acc(doubled(45)), Inf)
+  expect_identical(ct_round_acc(zuexact::xsum_negate(doubled(45))), -Inf)
+  # 2^1069 is outside xsum's range: the all-ones NaN, never 0 or finite.
+  r <- ct_round_acc(doubled(46))
+  expect_true(is.nan(r))
+  bits <- writeBin(r, raw(), endian = "little")
+  expect_identical(bits[1:7], as.raw(rep(0xff, 7)))
+  expect_identical(bits[8] | as.raw(0x80), as.raw(0xff)) # sign aside
+  expect_identical(ct_round_acc(zuexact::xsum_negate(doubled(46))), -Inf)
+})
