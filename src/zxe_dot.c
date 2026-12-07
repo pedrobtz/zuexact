@@ -32,9 +32,13 @@ static void add_products(zxe_acc *a, const double *x, const double *y,
   }
 }
 
-/* Coerce to double without copying when already double. */
+/* Coerce to double without copying when already double. Never NULL:
+   R_alloc(0, ...) is, and xsum_crossprod() offsets the pointer by column,
+   which is undefined behaviour on a null pointer even by 0. */
 static const double *as_doubles(SEXP x, R_xlen_t n) {
+  static const double none[1] = {0.0};
   if (TYPEOF(x) == REALSXP) return REAL_RO(x);
+  if (n == 0) return none;
   double *d = (double *) R_alloc(n, sizeof(double));
   const int *p = TYPEOF(x) == LGLSXP ? LOGICAL_RO(x) : INTEGER_RO(x);
   for (R_xlen_t i = 0; i < n; i++) {

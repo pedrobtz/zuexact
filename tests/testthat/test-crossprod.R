@@ -73,6 +73,13 @@ test_that("empty dimensions", {
     xsum_crossprod(matrix(0, 3, 2), matrix(0, 3, 0)),
     matrix(0, 2, 0)
   )
+  # Zero rows of integer and logical: converted through an empty buffer,
+  # which was a null pointer offset under UBSan (bug hunt 2026-12-07).
+  expect_identical(xsum_crossprod(matrix(integer(), 0, 3)), matrix(0, 3, 3))
+  expect_identical(
+    xsum_crossprod(matrix(logical(), 0, 2), matrix(double(), 0, 1)),
+    matrix(0, 2, 1)
+  )
 })
 
 test_that("special values per cell follow xsum_dot()", {

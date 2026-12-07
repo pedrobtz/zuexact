@@ -47,6 +47,9 @@
 * `xsum_add(acc, NULL)` and `xsum_mean_value()` check the accumulator
   before any shortcut (#56).
 
+* `?xsum_mean` says when a mean is `-0`, and `?xsum_weighted_mean` says
+  when its sums overflow and that zero weights are kept (#65).
+
 * The documentation of `xsum_dot()` states its underflow limit correctly:
   a product too small to keep can still decide the rounding of a
   normal-range result (#53).

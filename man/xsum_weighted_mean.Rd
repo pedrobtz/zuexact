@@ -25,7 +25,13 @@ an exact ratio of two superaccumulators is not available.
 }
 \details{
 With \code{na.rm = TRUE}, pairs where \code{x} is \code{NA} or \code{NaN} are removed, as in
-\code{\link[stats:weighted.mean]{stats::weighted.mean()}}; \code{NA} weights are not removed.
+\code{\link[stats:weighted.mean]{stats::weighted.mean()}}; \code{NA} weights are not removed. Unlike
+\code{\link[stats:weighted.mean]{stats::weighted.mean()}}, terms with zero weight are kept, so
+\code{0 * Inf} gives \code{NaN}.
+
+Because the two sums are rounded before the division, a sum beyond the
+largest double gives \code{Inf} or \code{NaN} even when the weighted mean itself
+is an ordinary number, for example weights near \code{.Machine$double.xmax}.
 }
 \examples{
 xsum_weighted_mean(c(1e16, 1, -1e16), c(1, 1, 1))

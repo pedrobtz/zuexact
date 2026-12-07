@@ -7,7 +7,9 @@
 #' platform-dependent.
 #'
 #' Special values follow the table in [xsum()]. The mean of no values is
-#' `NaN`, as in base R. xsum divides by a 32-bit count, so a mean over more
+#' `NaN`, as in base R. A mean of zeros is `0`; a negative mean too small
+#' for any double (below about 2.5e-324 in magnitude) rounds to `-0`, as
+#' IEEE rounding of a negative number does. xsum divides by a 32-bit count, so a mean over more
 #' than 2^32 - 1 terms signals a `zuexact_count_error`.
 #'
 #' @param x A numeric, integer, logical or complex vector.
@@ -43,7 +45,13 @@ xsum_mean <- function(x, na.rm = FALSE) {
 #' an exact ratio of two superaccumulators is not available.
 #'
 #' With `na.rm = TRUE`, pairs where `x` is `NA` or `NaN` are removed, as in
-#' [stats::weighted.mean()]; `NA` weights are not removed.
+#' [stats::weighted.mean()]; `NA` weights are not removed. Unlike
+#' [stats::weighted.mean()], terms with zero weight are kept, so
+#' `0 * Inf` gives `NaN`.
+#'
+#' Because the two sums are rounded before the division, a sum beyond the
+#' largest double gives `Inf` or `NaN` even when the weighted mean itself
+#' is an ordinary number, for example weights near `.Machine$double.xmax`.
 #'
 #' @param x A numeric or logical vector.
 #' @param w Weights, of the same length as `x`.

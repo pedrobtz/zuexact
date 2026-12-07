@@ -633,7 +633,7 @@ manually optimised loops.
 | D7 | SIMD | upstream defaults (`USE_SIMD` on, guarded by `__SSE2__`/`__AVX__`); an AVX2 runtime-dispatched copy only if Stage 0 shows a gain |
 | D8 | Info function | `zuexact_info()`, the package name (R1) |
 | D9 | Accumulator object | a value: classed raw vector, small accumulator behind an 8-byte header; serialisable; copy-on-modify; no external pointer |
-| D10 | Signed zero | `+0` always, as xsum and base `sum()` do; `-0` conventions of `fsum` and `Math.sumPrecise` documented as the alternative |
+| D10 | Signed zero | `+0` always for a sum whose exact value is zero, as xsum and base `sum()` do (a negative mean that underflows rounds to `-0`, IEEE's correct rounding, documented in `?xsum_mean`, bug hunt 2026-12-07); `-0` conventions of `fsum` and `Math.sumPrecise` documented as the alternative |
 | D11 | Complex and negation | in v0.1.0 scope |
 | D12 | The name | `zuexact` (free on CRAN, 2026-10-13); leaves room for later CORE-MATH functions under their own prefix |
 | D13 | Exact cross products (0.2.0, #49) | `xsum_crossprod(x, y = NULL)`, `t(x) %*% y` with every cell an `xsum_dot()` of two columns: one rounding per cell, §6 per cell as in `xsum_dot()`, no `na.rm`. Vectors are one column; matrices and data frames as in `xsum_rowsums()`; complex refused; row counts must match (`zuexact_invalid_argument`). Dimnames `list(colnames(x), colnames(y))` as `crossprod()`. `y = NULL` computes the upper triangle and mirrors it, exactly symmetric. O(n·p·q), no blocking or BLAS: for small matrices. Not in the C table; `tcrossprod()` waits until asked |
