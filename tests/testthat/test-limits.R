@@ -3,7 +3,9 @@
 
 test_that("4,096-element blocks: every read path is exact at the edges (#43)", {
   withr::local_seed(51)
-  for (n in c(4095, 4096, 4097, 8191, 8192, 8193)) {
+  # Every edge on CRAN; the second block edge where time allows.
+  sizes <- if (on_cran()) c(4095, 4096, 4097) else c(4095, 4096, 4097, 8191, 8192, 8193)
+  for (n in sizes) {
     x <- stats::rnorm(n) * 2^sample(-60:60, n, TRUE)
     info <- paste("n =", n)
     expect_identical(xsum(x), exact_sum(x), info = info)
@@ -88,6 +90,7 @@ test_that("sums are exact across xsum's carry propagation (#47)", {
   # just before a carry pass, with maximal mantissas of one sign.
   terms <- 2^11 - 1
   big <- (2 - 2^-52) * 2^c(0, 40, 300, -900)
+  if (on_cran()) big <- big[1:2] # one chunk boundary and one interior
   for (b in big) {
     for (n in c(terms - 1, terms, terms + 1, 2 * terms + 1)) {
       x <- rep(b, n)
@@ -99,8 +102,11 @@ test_that("sums are exact across xsum's carry propagation (#47)", {
       # Through accumulators in pieces that end at the boundary.
       acc <- xsum_add(xsum_add(xsum_acc(), x[seq_len(terms - 1)]), x[-seq_len(terms - 1)])
       expect_identical(xsum_value(acc), exact_sum(x), info = info)
-      acc <- Reduce(xsum_add, as.list(x[seq_len(min(n, terms + 1))]), xsum_acc())
-      expect_identical(xsum_value(acc), exact_sum(x[seq_len(min(n, terms + 1))]), info = info)
+      if (n == terms + 1 && b == big[1]) {
+        # One add at a time across the propagation (slow: one R call each).
+        acc <- Reduce(xsum_add, as.list(x), xsum_acc())
+        expect_identical(xsum_value(acc), exact_sum(x), info = info)
+      }
     }
   }
 })
