@@ -13,6 +13,7 @@ test_that("round_bigq() rounds to nearest, ties to even", {
 })
 
 test_that("round_bigq() finds the binade exactly at its top (bug hunt)", {
+  skip_if_not_installed("gmp")
   # log2() of 0x1.ffffffffffffep+9 rounds up to 10, which once doubled the
   # ulp and rounded this sum down.
   q <- gmp::as.bigq(0x1.fffffffffffffp+9) - gmp::as.bigq(2^-743)
@@ -25,6 +26,7 @@ test_that("round_bigq() finds the binade exactly at its top (bug hunt)", {
 })
 
 test_that("round_bigq() rounds beyond the double range to an infinity", {
+  skip_if_not_installed("gmp")
   big <- gmp::as.bigq(2)^1024
   expect_identical(round_bigq(big), Inf)
   expect_identical(round_bigq(-big), -Inf)
@@ -32,4 +34,16 @@ test_that("round_bigq() rounds beyond the double range to an infinity", {
   half_ulp <- gmp::as.bigq(2)^970
   expect_identical(round_bigq(m + half_ulp - 1), .Machine$double.xmax)
   expect_identical(round_bigq(m + half_ulp), Inf) # the tie rounds to even: Inf
+  expect_identical(round_bigq(-(m + half_ulp - 1)), -.Machine$double.xmax)
+  expect_identical(round_bigq(-(m + half_ulp)), -Inf)
+})
+
+test_that("round_bigq() is exact across the normal/subnormal boundary", {
+  skip_if_not_installed("gmp")
+  q <- function(x) gmp::as.bigq(x)
+  tiny <- 2^-1022
+  expect_identical(round_bigq(q(tiny)), tiny)
+  expect_identical(round_bigq(q(tiny) - q(2)^-1074), tiny - 2^-1074)
+  expect_identical(round_bigq(q(tiny) - q(2)^-1075), tiny) # tie: even
+  expect_identical(round_bigq(-(q(tiny) + q(2)^-1074)), -(tiny + 2^-1074))
 })

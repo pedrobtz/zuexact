@@ -28,3 +28,6 @@ jobs:
       # R built without long doubles (CRAN's NOLD flavour). Base sum() changes
       # its answers there; zuexact must not. Full profile only.
       nold: true
+      # Only hard dependencies installed (CRAN's NOSUGGESTS flavour): every
+      # test that uses gmp or PreciseSums must skip without them.
+      nosuggests: true

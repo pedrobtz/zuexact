@@ -134,7 +134,9 @@ compiler.
   (set by the gctorture leg) shrinks it to two inputs (family rule R7,
   `sweep_reps()` in `helper-illcond.R`).
 - **Keep the CRAN suite under 15 s.** It ran in 6.6 s on 2026-10-13
-  (macOS ARM64, CRAN settings).
+  (macOS ARM64, CRAN settings) and in 10.3 s on 2026-12-07 (x86-64 R under
+  Rosetta, installed build, `NOT_CRAN=false`). Sweeps shrink on CRAN with
+  `on_cran()` (`helper-data.R`).
 - **Helpers** live in `tests/testthat/helper-*.R`: `helper-abi.R` reads the
   shared object's exported and undefined symbols with `nm`; `helper-vendor.R`
   defines `selftest()`, which sums through both xsum accumulators directly;
@@ -155,7 +157,7 @@ analyzers, CRAN special checks), `vendor.yaml`, `vendor-upstream.yaml`
 (weekly), and `xsum-check.yaml` (upstream's checker, fuzzer and the threshold
 benchmark on three OSes, outside R), `consumer.yaml` (the C table from
 `tools/zuexacttest`) and `fuzz.yaml` (libFuzzer on `tools/fuzz/fuzz_xsum.c`:
-two minutes on pull requests, 30 minutes weekly on Sundays). `pkgdown.yaml`
+two minutes on pull requests, 30 minutes weekly on Mondays). `pkgdown.yaml`
 deploys with `force: false` so it does not overwrite the badge commit.
 `cran-checks.yaml` (daily) files CRAN's check results as an issue and, through
 `cran-accepted.yml`, closes out a release once CRAN publishes it.
@@ -169,9 +171,12 @@ lives in `.Rbuildignore`, never `.gitignore`.
 
 **Deviation from the shared `ci.md` rules:** `R-CMD-check.yaml` and
 `native-checks.yaml` choose the profile themselves rather than passing
-`profile: auto`. They run quick on pull requests and **full on every push to
-`main`**, so a merge does start the full set here. The `full-ci` label runs
-the full profile on a pull request.
+`profile: auto`. They run quick on pull requests and full otherwise: on the
+Saturday schedule and on `workflow_dispatch`. Neither has a `push:` trigger,
+so a merge starts nothing; dispatch both on the merge commit of a release.
+The `full-ci` label runs the full profile on a pull request.
+`R-CMD-check.yaml` also runs the `nosuggests` job, so every test that uses
+`gmp` or `PreciseSums` must skip without it.
 
 ## Vendored native code
 

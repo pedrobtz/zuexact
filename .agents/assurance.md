@@ -49,10 +49,12 @@ One row per boundary the package crosses. An oracle knows the answer:
 | --- | --- | --- |
 | Sum of doubles, correctly rounded | test262 `Math.sumPrecise` vectors (bit patterns); exact rationals (gmp); `PreciseSums::fsum()`; Ogita–Rump–Oishi ill-conditioned sums | tests/testthat/test-oracle.R |
 | Sum of doubles, order independence | equivalent inputs: 50 permutations of each vector compared bit for bit | tests/testthat/test-oracle.R |
-| Small vs large accumulator | equivalent inputs: both paths around the threshold; fuzzed invariants (small = large, split-and-merge = whole) | tests/testthat/test-xsum.R, tools/fuzz/fuzz_xsum.c |
+| Small vs large accumulator | equivalent inputs: both paths around the threshold compared bit for bit; the fuzz harness also compares small with large and split-and-merge with whole on every input | tests/testthat/test-xsum.R, tests/testthat/test-acc.R, tools/fuzz/fuzz_xsum.c |
 | Vendored xsum | upstream's own checker and fuzzer against the vendored copy | xsum-check.yaml (own) |
 | Dot products, squared norms (TwoProduct) | exact rationals (`exact_dot()`); ill-conditioned dot products | tests/testthat/test-dot.R, tests/testthat/test-oracle.R |
-| Exact means, accumulator differences | exact rationals | tests/testthat/test-oracle.R, tests/testthat/test-mean.R |
+| Exact means | exact rationals | tests/testthat/test-oracle.R, tests/testthat/test-limits.R |
+| Weighted means (three roundings) | exact rationals: each sum and the quotient rounded from gmp values | tests/testthat/test-mean.R |
+| Accumulator differences (merge with a negation) | exact rationals; `xsum()` of `c(x, -x)` for every accumulator zuexact makes | tests/testthat/test-acc.R |
 | Cross products (`xsum_crossprod()`) | exact rationals per cell; equivalent inputs: `xsum_dot()` of each pair of columns, symmetry bit for bit | tests/testthat/test-crossprod.R |
 | Cumulative sums | equivalent inputs: `xsum()` of every prefix | tests/testthat/test-dot.R |
 | Row, column and grouped sums | equivalent inputs: `xsum()` of each slice and of `split()`; both grouped-sum paths compared | tests/testthat/test-matrix.R |
@@ -62,9 +64,9 @@ One row per boundary the package crosses. An oracle knows the answer:
 | Accumulator bytes, decoding the header | magic, version, byte order and length each rejected with `zuexact_accumulator_error` | tests/testthat/test-acc.R |
 | Accumulator bytes, decoding the payload | the validity rule of design §4, straddled field by field (flags, reserved byte, padding, each chunk bound, Inf/NaN fields, carry counter), and every accumulator zuexact makes accepted, extremes included | tests/testthat/test-acc.R |
 | Accumulator bytes, fuzzed | gap #63 | gap #63 |
-| Accumulator beyond xsum's range | never read as finite: signed infinity or `zuexact_internal_error`, through value, negate and mean | tests/testthat/test-acc.R |
+| Accumulator beyond xsum's range | each outcome pinned at 2^1068, 2^1069 and 2^1070 of both signs (signed infinity inside xsum's range, `zuexact_internal_error` outside), through value, negate and mean | tests/testthat/test-acc.R |
 | Accumulator bytes, encoding | round trip through `serialize()`; accumulators built on parallel workers merged on the caller equal `xsum()` | tests/testthat/test-acc.R |
-| C table `zuexact_api_v1` | the bytes the other side received: a consumer package's results equal zuexact's R functions, and it rounds an `xsum_acc`'s bytes | tools/zuexacttest (consumer.yaml) |
+| C table `zuexact_api_v1` | the bytes the other side received: a consumer package's results equal zuexact's R functions; it rounds an `xsum_acc`'s bytes, and an accumulator it builds in C reads in R as `xsum()` of the same values | tools/zuexacttest (consumer.yaml) |
 <!-- markdownlint-enable MD013 -->
 
 ## Limits

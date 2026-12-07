@@ -80,7 +80,7 @@ test_that("means and differences equal the rational oracle", {
   }
 })
 
-test_that("results do not depend on element order (50 permutations)", {
+test_that("results do not depend on element order (15 to 500 permutations)", {
   withr::local_seed(35)
   cases <- c(
     lapply(read_sumprecise(), `[[`, "inputs"),
@@ -88,7 +88,7 @@ test_that("results do not depend on element order (50 permutations)", {
   )
   for (x in cases) {
     ref <- xsum(x)
-    for (i in seq_len(sweep_reps(50, 500))) {
+    for (i in seq_len(if (on_cran()) 15L else sweep_reps(50, 500))) {
       expect_identical(xsum(x[sample.int(length(x))]), ref)
     }
   }

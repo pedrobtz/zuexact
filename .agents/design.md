@@ -240,10 +240,13 @@ rescan for R's special values (§6): NA vs NaN vs Inf; decide the result
   or a hand edit), so every read checks the payload as well as the header
   and accepts only what xsum itself produces (0.2.0, #42): flag bits 0 to
   3 only, the reserved byte and the struct padding zero, every chunk
-  within ±2^50 (xsum keeps them below 2^44, and beyond about 2^62 its
-  carry propagation overflows `int64`, which is undefined behaviour), the
-  `Inf` and `NaN` fields 0 or an infinity or NaN, and the carry counter in
-  `[0, XSUM_SMALL_CARRY_TERMS]`. Anything else is a
+  within the bound xsum's own adds can reach before the next carry
+  propagation (2^33 plus, for each add since the last one, 2^52 + 2^32;
+  beyond about 2^62 its propagation overflows `int64`, which is undefined
+  behaviour), the `Inf` and `NaN` fields 0 or an infinity or NaN, an
+  infinity flag only with one of them set, and the carry counter in
+  `[0, XSUM_SMALL_CARRY_TERMS]`. A first bound of ±2^50 refused
+  accumulators the C table had built legitimately (#68). Anything else is a
   `zuexact_accumulator_error`. `xsum_add(acc, x)` copies 560 bytes and
   returns the new value; a long `x` is summed into a stack-allocated large
   accumulator, converted with `xsum_large_to_small_accumulator()` and
@@ -346,9 +349,10 @@ chunks to 0 or a finite value of the wrong sign. Every zuexact read goes
 through `zxe_small_round()`/`zxe_large_round()` (`src/zxe.h`), which read
 the NaN field again after rounding. A NaN that no R flag explains and that
 is not the all-ones payload (one a C-table consumer added) reads as `NaN`.
-xsum's range is not symmetric at the very top, so the negation of an
-overflowed accumulator may still be representable; it then reads as the
-signed infinity, as §6 says for any out-of-range sum.
+xsum's range is two's complement, [-2^1069, 2^1069), so the negation of an
+overflowed accumulator may still be representable: 2^1069 is an internal
+error and -2^1069 reads as `-Inf`, as §6 says for any out-of-range sum.
+`test-acc.R` pins each outcome at 2^1068, 2^1069 and 2^1070.
 
 ## 7. The C table
 
@@ -523,12 +527,14 @@ Every condition inherits `zuexact_error`:
   unclassed or with no class but `AsIs`, `difftime` (a number of units) and
   `table` (counts). Any other class (factor, `Date`, `integer64`) may hold
   bits that are not its value and is refused; the bug hunt of 2026-12-07
-  found `I(integer64)` and factor matrices summed as their bits.
+  found `I(integer64)` and factor matrices summed as their bits. `ts`,
+  `mts`, `matrix` and `array` classes are numbers too (#71).
 - `zuexact_count_error`: a mean over more than 2^32 − 1 elements, which
   xsum's division does not cover (§16).
 - `zuexact_accumulator_error`: an `xsum_acc` whose header does not match
-  this build's layout version or endianness, for example one serialised
-  on a big-endian machine.
+  this build's layout version or endianness (for example one serialised
+  on a big-endian machine), or whose payload xsum could not have produced
+  (§4).
 - `zuexact_internal_error`: accumulator overflow (§6) and anything that
   should not happen.
 

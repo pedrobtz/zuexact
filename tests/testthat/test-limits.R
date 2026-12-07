@@ -2,6 +2,7 @@
 # limit + 1 on each path that reaches it (shared correctness.md rules).
 
 test_that("4,096-element blocks: every read path is exact at the edges (#43)", {
+  skip_if_not_installed("gmp")
   withr::local_seed(51)
   # Every edge on CRAN; the second block edge where time allows.
   sizes <- if (on_cran()) c(4095, 4096, 4097) else c(4095, 4096, 4097, 8191, 8192, 8193)
@@ -58,6 +59,7 @@ test_that("grouped sums switch paths at 16,384 cells exactly (#44)", {
 })
 
 test_that("an exact mean takes up to 2^32 - 1 terms, not 2^32 (#45)", {
+  skip_if_not_installed("gmp")
   acc <- xsum_acc(c(1e15, -1e15, 0.1, 2^-60))
   s <- gmp::as.bigq(0.1) + gmp::as.bigq(2^-60)
   for (n in c(2^32 - 2, 2^32 - 1)) {
@@ -86,6 +88,7 @@ test_that("an accumulator is exactly 568 bytes on every entry point (#46)", {
 })
 
 test_that("sums are exact across xsum's carry propagation (#47)", {
+  skip_if_not_installed("gmp")
   # XSUM_SMALL_CARRY_TERMS is 2^11 - 1: the chunks are closest to overflow
   # just before a carry pass, with maximal mantissas of one sign.
   terms <- 2^11 - 1
