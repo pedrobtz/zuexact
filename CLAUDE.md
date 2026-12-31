@@ -157,7 +157,7 @@ analyzers, CRAN special checks), `vendor.yaml`, `vendor-upstream.yaml`
 (weekly), and `xsum-check.yaml` (upstream's checker, fuzzer and the threshold
 benchmark on three OSes, outside R), `consumer.yaml` (the C table from
 `tools/zuexacttest`) and `fuzz.yaml` (libFuzzer on `tools/fuzz/fuzz_xsum.c`:
-two minutes on pull requests, 30 minutes weekly on Mondays). `pkgdown.yaml`
+two minutes under `full-ci`, 30 minutes weekly on Mondays). `pkgdown.yaml`
 deploys with `force: false` so it does not overwrite the badge commit.
 `cran-checks.yaml` (daily) files CRAN's check results as an issue and, through
 `cran-accepted.yml`, closes out a release once CRAN publishes it.
