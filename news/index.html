@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">zuexact</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,7 +34,10 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.2.0" id="zuexact-020">zuexact 0.2.0<a class="anchor" aria-label="anchor" href="#zuexact-020"></a></h2>
+<h2 class="pkg-version" data-toc-text="development version" id="zuexact-development-version">zuexact (development version)<a class="anchor" aria-label="anchor" href="#zuexact-development-version"></a></h2>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.0" id="zuexact-020">zuexact 0.2.0<a class="anchor" aria-label="anchor" href="#zuexact-020"></a></h2><p class="text-muted">CRAN release: 2026-12-07</p>
 <div class="section level3">
 <h3 id="breaking-changes-0-2-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-2-0"></a></h3>
 <ul><li>Matrices and data-frame columns pass the same class rule as vectors (<a href="https://github.com/pedrobtz/zuexact/issues/51" class="external-link">#51</a>, <a href="https://github.com/pedrobtz/zuexact/issues/71" class="external-link">#71</a>). In 0.1.0 any double, integer or logical matrix was summed, and any such column but a factor. Now a class other than <code>AsIs</code>, <code>difftime</code>, <code>table</code>, <code>ts</code>, <code>mts</code>, <code>matrix</code> or <code>array</code> signals <code>zuexact_invalid_argument</code>: strip the class from <code>haven_labelled</code>, <code>units</code> or <code>zoo</code> data first (<code><a href="https://rdrr.io/r/base/class.html" class="external-link">unclass()</a></code>, <code><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric()</a></code> or <code>zoo::coredata()</code>). A data frame with a matrix column is refused too.</li>

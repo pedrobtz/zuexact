@@ -1,6 +1,10 @@
 # Changelog
 
+## zuexact (development version)
+
 ## zuexact 0.2.0
+
+CRAN release: 2026-12-07
 
 ### Breaking changes
 
